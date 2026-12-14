@@ -15,6 +15,7 @@ export * from './querying/pagination/pagination.js';
 export * from './querying/sort/sort.js';
 export * from './querying/sort/sort-direction.js';
 export * from './repositories/read.repository.js';
+export * from './repositories/version-conflict.exception.js';
 export * from './repositories/write.repository.js';
 export * from './value-objects/boolean/boolean.value-object.js';
 export * from './value-objects/boolean/invalid-boolean.exception.js';

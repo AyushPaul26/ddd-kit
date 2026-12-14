@@ -2,7 +2,7 @@
 
 Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.
 
-> Work in progress. Only the `domain` layer has building blocks so far; they ship in `0.1.0`. What comes next is in the [roadmap](ROADMAP.md), and the decisions behind it in the [ADRs](docs/decisions/README.md).
+> Work in progress. `0.1.0` ships the `domain` layer; the other layers are on their way to `0.2.0`. What comes next is in the [roadmap](ROADMAP.md), and the decisions behind it in the [ADRs](docs/decisions/README.md).
 
 ## Domain
 
@@ -13,7 +13,7 @@ Framework-free DDD building blocks for TypeScript: aggregate root with domain ev
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
 | Querying | `Criteria`, `IFilter`, `FilterOperator` (`FILTER_OPERATORS`), `ISort`, `SortDirection` (`SORT_DIRECTIONS`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
-| Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete`) |
+| Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete`), `VersionConflictException` (a stale save) |
 
 Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:
 
@@ -26,6 +26,71 @@ if (error instanceof DomainException && error.code === InvalidUuidException.CODE
 Each bounded context defines its own exceptions the same way; there is no central list of codes.
 
 Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
+
+## Application
+
+| Area | Exports |
+| --- | --- |
+| Commands | `Command<TResult>`, `CommandResult`, `ICommandHandler`, `ICommandBus` (`dispatch`) |
+| Queries | `Query<TResult>`, `QueryResult`, `IQueryHandler`, `IQueryBus` (`ask`) |
+| Events | `IEventHandler`, `IEventBus` (`publish`) |
+| Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
+
+A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
+
+```ts
+class PlaceOrder extends Command<string> {
+  constructor(readonly sku: string) {
+    super();
+  }
+}
+
+const orderId = await commandBus.dispatch(new PlaceOrder('book')); // string
+```
+
+## Infrastructure
+
+In-memory adapters with no framework, for tests and prototypes. Nothing survives a restart.
+
+| Area | Exports |
+| --- | --- |
+| Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException` |
+| Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
+| Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
+
+## Transport
+
+The backend side of HTTP, framework-free: it builds bodies and reads input, and the application's framework sends them.
+
+| Area | Exports |
+| --- | --- |
+| Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
+| Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
+| Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
+
+Each bounded context registers the HTTP status of its own exception codes; the kit's are already registered and anything unregistered answers 500 ([ADR-0006](docs/decisions/0006-http-status-comes-from-a-per-context-registry.md)).
+
+```ts
+const statuses = new ErrorStatusRegistry({ [OrderNotFoundException.CODE]: 404 });
+
+try {
+  const input = await validateInput(placeOrderSchema, request.body);
+  // ...
+} catch (error) {
+  const problem = toProblemDetails(error, { registry: statuses, instance: request.path });
+  reply.status(problem.status).type(PROBLEM_JSON_MEDIA_TYPE).send(problem);
+}
+```
+
+## Presentation
+
+The frontend side, with no UI framework.
+
+| Area | Exports |
+| --- | --- |
+| Errors | `toProblemDetailsError`, `ProblemDetailsError` (`code`, `fieldErrors`, `formErrors`) |
+| Querying | `criteriaToQueryString`, `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
+| State | `RequestState` (`idle`, `loading`, `success`, `error`) |
 
 ## Install
 

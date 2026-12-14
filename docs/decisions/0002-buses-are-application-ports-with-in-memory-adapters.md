@@ -11,6 +11,8 @@
 | Implementations | `infrastructure` ships one in-memory implementation of each bus, with no framework |
 | Commands and queries | One handler per command or query type |
 | Domain events | Any number of handlers per event type |
+| Method names | `ICommandBus.dispatch`, `IQueryBus.ask`, `IEventBus.publish`; handlers expose `execute` (commands and queries) or `handle` (events) |
+| Result types | A command or query declares what its handler returns as a type argument (`Command<TResult>`, `Query<TResult>`), so the bus returns that type |
 
 ## Context
 
@@ -22,4 +24,4 @@ As ports, the buses let an application keep the in-memory ones or plug in its ow
 
 - Handlers depend only on `application`, never on a bus implementation.
 - The in-memory buses run in one process. Delivery across processes, retries and ordering guarantees belong to the adapters an application writes.
-- Not decided here: who takes the events an aggregate records and publishes them on `IEventBus` after it is saved. It is settled in the `application` issue before its code is written.
+- The write repository publishes the events an aggregate records. After it stores the aggregate, it hands `peekDomainEvents()` to `IEventBus` and then calls `clearDomainEvents()`, as `AggregateRoot` already documents. Settled in [#4](https://github.com/JSisques/ddd-kit/issues/4) (2026-12-14). An outbox, left for later, would store the events in the same transaction instead of publishing them in the same call.

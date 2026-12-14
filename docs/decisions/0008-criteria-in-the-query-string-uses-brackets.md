@@ -16,7 +16,19 @@
 
 Example: `?filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20`.
 
-How `in` lists and non-string values are written is settled in the `transport` issue. The `pageSize` name follows `IPagination` and is an assumption.
+The `pageSize` name follows `IPagination`.
+
+Settled in [#9](https://github.com/JSisques/ddd-kit/issues/9) (2026-12-14):
+
+| What | Decision |
+|------|----------|
+| `in` lists | The key repeats once per value: `filter[status][in]=open&filter[status][in]=paid`. No separator, so a comma inside a value needs no escaping |
+| Value types | Everything travels as text. `transport` converts each field with an optional `fieldTypes` map (`string`, `number`, `boolean` as `true`/`false`, `date` as ISO 8601); fields not listed stay strings. `in` only takes string or number fields, as `FilterValue` does |
+| `null` | Cannot be written in 0.2.0; `presentation` throws `TypeError` |
+| Repeated keys | A filter other than `in`, or `sort`, given more than once is a 400 |
+| Pagination defaults | `pageSize` alone means page 1; `page` alone needs the optional `defaultPageSize`; with `defaultPageSize`, every request is paginated; an optional `maxPageSize` caps it |
+| Input | The raw query string or `URLSearchParams`, never an object a framework already parsed with its own bracket rules |
+| Errors | One `InvalidRequestException` issue per wrong parameter, with the parameter name, so every problem is reported at once |
 
 ## Context
 

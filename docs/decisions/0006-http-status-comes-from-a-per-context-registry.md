@@ -9,8 +9,12 @@
 |------|----------|
 | Where the status lives | In a registry in `transport` that maps an exception `code` to an HTTP status. Exceptions never know about HTTP |
 | Who registers | Each bounded context registers the codes of its own exceptions |
-| The kit's own codes | Registered by the kit: every `Invalid*Exception` and `FieldIsRequiredException` map to 400 |
+| The kit's own codes | Registered by the kit: every `Invalid*Exception`, `FieldIsRequiredException` and `InvalidRequestException` map to 400; `VersionConflictException` maps to 409. A context can override them |
 | Unregistered codes | 500 |
+| Detail from 500 on | Generic, so the message of an unexpected failure does not leak; the `code` stays |
+| Anything else thrown | 500 with code `INTERNAL_ERROR` |
+
+`VersionConflictException` lives in `domain`, next to `IWriteRepository`, because `transport` cannot import `infrastructure` (added in [#6](https://github.com/JSisques/ddd-kit/issues/6), 2026-12-14).
 
 The name `ErrorStatusRegistry` is an assumption; the issue may rename it.
 
