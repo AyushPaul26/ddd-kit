@@ -75,7 +75,37 @@ In-memory adapters with no framework, for tests and prototypes. Nothing survives
 | Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException` |
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
 | Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
+| Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |
 | Clock | `SystemClock`, `FixedClock` (a frozen instant for tests) |
+
+The aggregate is never the stored model: `toPersistence` flattens the aggregate into the shape the database stores, and `toDomain` reconstitutes the aggregate from it ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)).
+
+```ts
+import { AggregateRoot, UuidValueObject } from '@jsisques/ddd-kit/domain';
+import type { IPersistenceMapper } from '@jsisques/ddd-kit/infrastructure';
+
+interface IAccountModel {
+  id: string;
+  name: string;
+  version: number;
+}
+
+class Account extends AggregateRoot<UuidValueObject> {
+  constructor(id: UuidValueObject, readonly name: string, version = 0) {
+    super(id, version);
+  }
+}
+
+class AccountMapper implements IPersistenceMapper<Account, IAccountModel> {
+  toDomain(model: IAccountModel): Account {
+    return new Account(new UuidValueObject(model.id), model.name, model.version);
+  }
+
+  toPersistence(aggregate: Account): IAccountModel {
+    return { id: aggregate.id.value, name: aggregate.name, version: aggregate.version };
+  }
+}
+```
 
 ## Transport
 
