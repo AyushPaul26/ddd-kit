@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { DomainEvent } from '../domain/events/domain-event.js';
+import { DomainEvent, generateEventMetadata } from '../domain/events/domain-event.js';
 import { Command, type CommandResult } from './commands/command.js';
 import type { ICommandBus } from './commands/command-bus.js';
 import type { ICommandHandler } from './commands/command-handler.js';
@@ -21,8 +21,17 @@ class PlaceOrder extends Command<string> {}
 class CountOrders extends Query<number> {}
 
 class OrderPlaced extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_PLACED';
+
   constructor() {
-    super();
+    super(
+      generateEventMetadata({
+        occurredAt: new Date('2026-01-01T00:00:00Z'),
+        aggregateId: 'order-1',
+        aggregateType: 'Order',
+        aggregateVersion: 1,
+      }),
+    );
   }
 }
 

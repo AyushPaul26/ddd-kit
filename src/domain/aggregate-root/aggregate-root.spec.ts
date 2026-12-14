@@ -1,15 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { DomainEvent } from '../events/domain-event.js';
+import { DomainEvent, generateEventMetadata } from '../events/domain-event.js';
 import { UuidValueObject } from '../value-objects/uuid/uuid.value-object.js';
 import { AggregateRoot } from './aggregate-root.js';
 
 const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
 
 class SampleEvent extends DomainEvent {
+  static readonly EVENT_NAME = 'SAMPLE_EVENT';
+
   constructor() {
-    super();
+    super(
+      generateEventMetadata({
+        occurredAt: OCCURRED_AT,
+        aggregateId: ID_A,
+        aggregateType: 'SampleAggregate',
+        aggregateVersion: 1,
+      }),
+    );
   }
 }
 

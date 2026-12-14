@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Command } from '../../application/commands/command.js';
 import { Query } from '../../application/queries/query.js';
-import { DomainEvent } from '../../domain/events/domain-event.js';
+import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
 import { HandlerAlreadyRegisteredException } from './handler-already-registered.exception.js';
 import { HandlerNotFoundException } from './handler-not-found.exception.js';
 import { InMemoryCommandBus } from './in-memory-command-bus.js';
@@ -19,15 +19,35 @@ class CancelOrder extends Command {}
 
 class CountOrders extends Query<number> {}
 
+const OCCURRED_AT = new Date('2026-01-01T00:00:00Z');
+
 class OrderPlaced extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_PLACED';
+
   constructor(readonly sku: string) {
-    super();
+    super(
+      generateEventMetadata({
+        occurredAt: OCCURRED_AT,
+        aggregateId: 'order-1',
+        aggregateType: 'Order',
+        aggregateVersion: 1,
+      }),
+    );
   }
 }
 
 class OrderCancelled extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_CANCELLED';
+
   constructor() {
-    super();
+    super(
+      generateEventMetadata({
+        occurredAt: OCCURRED_AT,
+        aggregateId: 'order-1',
+        aggregateType: 'Order',
+        aggregateVersion: 1,
+      }),
+    );
   }
 }
 

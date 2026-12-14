@@ -12,7 +12,7 @@ The kit defines how to work: the contracts, base classes and conventions of ever
 | --- | --- |
 | Aggregates | `AggregateRoot` (extends `Entity`; event buffer, optimistic-locking version), `Builder`, `IBuilderFactory` |
 | Entities | `Entity` (identity, null-safe equality by id) |
-| Events | `DomainEvent`, `IEventMetadata`, `generateEventMetadata` |
+| Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt` from the caller) |
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
 | Querying | `Criteria`, `IFilter`, `FilterOperator` (`FILTER_OPERATORS`), `ISort`, `SortDirection` (`SORT_DIRECTIONS`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
@@ -28,6 +28,20 @@ if (error instanceof DomainException && error.code === InvalidUuidException.CODE
 
 Each bounded context defines its own exceptions the same way; there is no central list of codes.
 
+Each event class declares its stable name once as `static readonly EVENT_NAME`, in SCREAMING_SNAKE_CASE like the exception `CODE`; serialization and routing use it, never the class name, which a minifier can change. The domain never reads the clock: `occurredAt` is required, and the application layer takes the time from an `IClock` and passes it in.
+
+```ts
+class OrderPlaced extends DomainEvent {
+  static readonly EVENT_NAME = 'ORDER_PLACED';
+
+  constructor(occurredAt: Date, aggregateId: string, aggregateType: string, aggregateVersion: number) {
+    super(generateEventMetadata({ occurredAt, aggregateId, aggregateType, aggregateVersion }));
+  }
+}
+
+new OrderPlaced(clock.now(), order.id.value, 'Order', order.version);
+```
+
 Composite value-object primitives must be declared with a `type` alias: an `interface` has no index signature and is rejected by `ValueObjectPrimitives`.
 
 ## Application
@@ -37,6 +51,7 @@ Composite value-object primitives must be declared with a `type` alias: an `inte
 | Commands | `Command<TResult>`, `CommandResult`, `ICommandHandler`, `ICommandBus` (`dispatch`) |
 | Queries | `Query<TResult>`, `QueryResult`, `IQueryHandler`, `IQueryBus` (`ask`) |
 | Events | `IEventHandler`, `IEventBus` (`publish`) |
+| Clock | `IClock` (`now`) |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
@@ -60,6 +75,7 @@ In-memory adapters with no framework, for tests and prototypes. Nothing survives
 | Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException` |
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
 | Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
+| Clock | `SystemClock`, `FixedClock` (a frozen instant for tests) |
 
 ## Transport
 

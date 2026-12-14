@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { InMemoryEventBus } from '../buses/in-memory-event-bus.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
-import { DomainEvent } from '../../domain/events/domain-event.js';
+import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
 import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { UuidValueObject } from '../../domain/value-objects/uuid/uuid.value-object.js';
@@ -13,8 +13,21 @@ const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 
 class CounterIncremented extends DomainEvent {
-  constructor(readonly value: number) {
-    super();
+  static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
+
+  constructor(
+    readonly value: number,
+    aggregateId: string,
+    aggregateVersion: number,
+  ) {
+    super(
+      generateEventMetadata({
+        occurredAt: new Date('2026-01-01T00:00:00Z'),
+        aggregateId,
+        aggregateType: 'Counter',
+        aggregateVersion,
+      }),
+    );
   }
 }
 
@@ -29,7 +42,7 @@ class Counter extends AggregateRoot<UuidValueObject> {
 
   increment(): void {
     this.value += 1;
-    this.record(new CounterIncremented(this.value));
+    this.record(new CounterIncremented(this.value, this.id.value, this.version));
   }
 }
 

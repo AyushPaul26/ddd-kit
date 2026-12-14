@@ -1,5 +1,6 @@
 // Application layer: commands, queries, handlers, use-case results and application ports.
 // Depends on domain.
+export * from './clock/clock.js';
 export * from './commands/command.js';
 export * from './commands/command-bus.js';
 export * from './commands/command-handler.js';
