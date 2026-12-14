@@ -10,7 +10,8 @@ The kit defines how to work: the contracts, base classes and conventions of ever
 
 | Area | Exports |
 | --- | --- |
-| Aggregates | `AggregateRoot` (event buffer, optimistic-locking version), `Builder`, `IBuilderFactory` |
+| Aggregates | `AggregateRoot` (extends `Entity`; event buffer, optimistic-locking version), `Builder`, `IBuilderFactory` |
+| Entities | `Entity` (identity, null-safe equality by id) |
 | Events | `DomainEvent`, `IEventMetadata`, `generateEventMetadata` |
 | Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |

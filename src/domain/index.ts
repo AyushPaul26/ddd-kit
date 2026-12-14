@@ -3,6 +3,7 @@
 export * from './aggregate-root/aggregate-root.js';
 export * from './builders/builder.js';
 export * from './builders/builder-factory.js';
+export * from './entity/entity.js';
 export * from './events/domain-event.js';
 export * from './querying/criteria/criteria.js';
 export * from './querying/filter/filter.js';
