@@ -9,8 +9,10 @@ import { InvalidBooleanException } from '../../domain/value-objects/boolean/inva
 import { InvalidDateException } from '../../domain/value-objects/date/invalid-date.exception.js';
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
+import { InvalidFilenameException } from '../../domain/value-objects/filename/invalid-filename.exception.js';
 import { InvalidIpException } from '../../domain/value-objects/ip/invalid-ip.exception.js';
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
+import { InvalidMimeTypeException } from '../../domain/value-objects/mime-type/invalid-mime-type.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
 import { InvalidPhoneException } from '../../domain/value-objects/phone/invalid-phone.exception.js';
 import { InvalidPhoneCodeException } from '../../domain/value-objects/phone-code/invalid-phone-code.exception.js';
@@ -45,8 +47,10 @@ describe('ErrorStatusRegistry', () => {
     InvalidDateException.CODE,
     InvalidEmailException.CODE,
     InvalidEnumException.CODE,
+    InvalidFilenameException.CODE,
     InvalidIpException.CODE,
     InvalidLocaleException.CODE,
+    InvalidMimeTypeException.CODE,
     InvalidNumberException.CODE,
     InvalidPhoneException.CODE,
     InvalidPhoneCodeException.CODE,
