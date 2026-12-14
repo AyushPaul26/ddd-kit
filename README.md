@@ -2,6 +2,8 @@
 
 Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.
 
+The kit defines how to work: the contracts, base classes and conventions of every layer, with the framework-free logic of patterns such as event sourcing and the outbox, and in-memory adapters for tests and prototypes. Real adapters (databases, brokers, frameworks) belong to each application ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)).
+
 > Work in progress. `0.1.0` ships the `domain` layer; the other layers are on their way to `0.2.0`. What comes next is in the [roadmap](ROADMAP.md), and the decisions behind it in the [ADRs](docs/decisions/README.md).
 
 ## Domain
