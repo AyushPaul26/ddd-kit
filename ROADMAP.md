@@ -18,11 +18,11 @@ Decided by [ADR-0001](docs/decisions/0001-release-0-2-0-builds-every-layer.md). 
 | 6 | `transport` and `presentation`: `Criteria` in the query string | [ADR-0008](docs/decisions/0008-criteria-in-the-query-string-uses-brackets.md) |[#9](https://github.com/JSisques/ddd-kit/issues/9) |
 | 7 | `presentation`: Problem Details client, pagination view model, request state | [ADR-0009](docs/decisions/0009-presentation-ships-errors-pagination-and-request-state.md) |[#10](https://github.com/JSisques/ddd-kit/issues/10) |
 
-## Releases 0.3.0 to 0.8.0: rebuilding nestjs-kit
+## Next: rebuilding nestjs-kit
 
-Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs-kit.md). Each release is one milestone and uses only what earlier ones shipped.
+Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs-kit.md). Each milestone uses only what earlier ones shipped. The version that ships each milestone is decided when it is released.
 
-### 0.3.0: [Foundations](https://github.com/JSisques/ddd-kit/milestone/2)
+### [Foundations](https://github.com/JSisques/ddd-kit/milestone/2)
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
@@ -33,7 +33,7 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 | 5 | Bus middleware | [ADR-0014](docs/decisions/0014-buses-take-middleware-and-carry-an-execution-context.md) | [#23](https://github.com/JSisques/ddd-kit/issues/23) |
 | 6 | Execution context | [ADR-0014](docs/decisions/0014-buses-take-middleware-and-carry-an-execution-context.md) | [#24](https://github.com/JSisques/ddd-kit/issues/24) |
 
-### 0.4.0: [Persistence and event sourcing](https://github.com/JSisques/ddd-kit/milestone/3)
+### [Persistence and event sourcing](https://github.com/JSisques/ddd-kit/milestone/3)
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
@@ -43,7 +43,7 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 | 4 | `EventSourcedRepository` | [ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md) | [#28](https://github.com/JSisques/ddd-kit/issues/28) |
 | 5 | Snapshots | [ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md) | [#29](https://github.com/JSisques/ddd-kit/issues/29) |
 
-### 0.5.0: [Reliable messaging](https://github.com/JSisques/ddd-kit/milestone/4)
+### [Reliable messaging](https://github.com/JSisques/ddd-kit/milestone/4)
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
@@ -55,7 +55,7 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 | 6 | Outbox and relay | [ADR-0016](docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md) | [#35](https://github.com/JSisques/ddd-kit/issues/35) |
 | 7 | Inbox | [ADR-0016](docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md) | [#36](https://github.com/JSisques/ddd-kit/issues/36) |
 
-### 0.6.0: [Resilience and observability](https://github.com/JSisques/ddd-kit/milestone/5)
+### [Resilience and observability](https://github.com/JSisques/ddd-kit/milestone/5)
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
@@ -65,14 +65,14 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 | 4 | Health indicators | [ADR-0017](docs/decisions/0017-resilience-retries-circuit-breaker-timeout-cache-and-health.md) | [#40](https://github.com/JSisques/ddd-kit/issues/40) |
 | 5 | Logger and metrics | [ADR-0018](docs/decisions/0018-observability-goes-through-logger-and-metrics-ports.md) | [#41](https://github.com/JSisques/ddd-kit/issues/41) |
 
-### 0.7.0: [Projections and sagas](https://github.com/JSisques/ddd-kit/milestone/6)
+### [Projections and sagas](https://github.com/JSisques/ddd-kit/milestone/6)
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
 | 1 | Projections | [ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md) | [#42](https://github.com/JSisques/ddd-kit/issues/42) |
 | 2 | Sagas | [ADR-0019](docs/decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md) | None yet: needs its own decisions |
 
-### 0.8.0: [Edges: auth, headers, GraphQL and MCP](https://github.com/JSisques/ddd-kit/milestone/7)
+### [Edges: auth, headers, GraphQL and MCP](https://github.com/JSisques/ddd-kit/milestone/7)
 
 | Order | Piece | ADR | Issues |
 |-------|-------|-----|--------|
@@ -87,7 +87,7 @@ Decided by [ADR-0011](docs/decisions/0011-releases-0-3-0-to-0-8-0-rebuild-nestjs
 
 ## Later
 
-Ideas left for after 0.8.0, none of them decided:
+Ideas left for after these milestones, none of them decided:
 
 | Idea | Why it waits |
 |------|--------------|
