@@ -2,7 +2,7 @@
 
 Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.
 
-> Work in progress. Only the `domain` layer has building blocks so far; they ship in `0.1.0`.
+> Work in progress. Only the `domain` layer has building blocks so far; they ship in `0.1.0`. What comes next is in the [roadmap](ROADMAP.md), and the decisions behind it in the [ADRs](docs/decisions/README.md).
 
 ## Domain
 
