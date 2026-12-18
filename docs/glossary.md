@@ -1,0 +1,68 @@
+---
+title: Glossary
+owner: Javier Plaza Sisqués
+sources:
+  - src/domain/**
+  - src/application/**
+  - src/infrastructure/buses/message-type.ts
+  - src/infrastructure/clock/**
+  - src/infrastructure/persistence/**
+  - src/transport/**
+  - src/presentation/state/request-state.ts
+verified: 4794b3d
+status: current
+---
+
+# Glossary
+
+Terms as the kit uses them. Other documents link here instead of redefining them.
+
+## Domain
+
+| Term | Meaning | Not to be confused with | In code |
+|---|---|---|---|
+| Entity | Object defined by its identity: same class and equal id means the same entity, whatever its other state; equality is null-safe | Value object (equal by value) | `src/domain/entity/entity.ts:Entity` |
+| Aggregate root | Entity that guards a consistency boundary: adds an optimistic-locking `version` and a private buffer of recorded domain events | Entity (its base class, [ADR-0012](decisions/0012-entities-event-envelope-and-an-injected-clock.md)) | `src/domain/aggregate-root/aggregate-root.ts:AggregateRoot` |
+| Event buffer | The domain events an aggregate recorded and nobody has published yet; read with `peekDomainEvents`, emptied with `clearDomainEvents` | The event bus, which delivers them | `src/domain/aggregate-root/aggregate-root.ts` |
+| Domain event | Fact recorded by an aggregate: an envelope built by `generateEventMetadata` (`eventId` UUID v7, `schemaVersion`, `correlationId`, `causationId`, aggregate id, type and version, and `occurredAt` passed by the caller) plus the subclass payload; each class declares its stable name as `static readonly EVENT_NAME` | Integration event (planned, [ADR-0016](decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)) | `src/domain/events/domain-event.ts:DomainEvent` |
+| Value object | Immutable object validated when built, equal to another of the same class with equal primitives; no identity | Aggregate root (has identity) | `src/domain/value-objects/value-object.ts:ValueObject` |
+| Builder | Base for building an aggregate: declares required fields, validates them, then builds | Factory port `IBuilderFactory` | `src/domain/builders/builder.ts:Builder` |
+| Write repository | Port that stores and loads aggregates: `save`, `findById`, `delete` | Read repository | `src/domain/repositories/write.repository.ts:IWriteRepository` |
+| Read repository | Port that returns read models, by id or by `Criteria` | Write repository | `src/domain/repositories/read.repository.ts:IReadRepository` |
+| Version conflict | A save whose aggregate `version` is not the stored one: another save got there first | Validation error | `src/domain/repositories/version-conflict.exception.ts:VersionConflictException` |
+| Static CODE pattern | Each exception declares its code once as `static readonly CODE` and passes it as the type argument, so `error.code` is that literal | HTTP status (set per context, see error status registry) | `src/domain/value-objects/domain.exception.ts:DomainException` |
+
+## Querying
+
+| Term | Meaning | Not to be confused with | In code |
+|---|---|---|---|
+| Criteria | Immutable description of a search: filters, sorts and pagination | Query (a message) | `src/domain/querying/criteria/criteria.ts:Criteria` |
+| Filter | One condition: field, operator (`FILTER_OPERATORS`) and value | Filter field registry | `src/domain/querying/filter/filter.ts` |
+| Filter field registry | Per-context whitelist of filterable fields and their allowed operators | Filter | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |
+| Sort | Field plus direction (`SORT_DIRECTIONS`) | — | `src/domain/querying/sort/sort.ts` |
+| Pagination | 1-based `page` and `pageSize` | Page view model | `src/domain/querying/pagination/pagination.ts` |
+| Paginated result | One page of items plus the total count | Page view model (frontend shape) | `src/domain/querying/paginated-result.ts:PaginatedResult` |
+| Bracket notation | How a `Criteria` travels in a query string: `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` ([ADR-0008](decisions/0008-criteria-in-the-query-string-uses-brackets.md)) | — | `src/transport/querying/parse-criteria.ts:parseCriteria`, `src/presentation/querying/criteria-to-query-string.ts:criteriaToQueryString` |
+
+## Application and messaging
+
+| Term | Meaning | Not to be confused with | In code |
+|---|---|---|---|
+| Command | Message asking to change state; declares the type its handler returns | Domain event (a fact, not a request) | `src/application/commands/command.ts:Command` |
+| Query | Message asking a question; changes no state | Criteria | `src/application/queries/query.ts:Query` |
+| Handler | Code that serves one message type: `execute` for commands and queries, `handle` for events | — | `src/application/commands/command-handler.ts`, `src/application/queries/query-handler.ts`, `src/application/events/event-handler.ts` |
+| Bus | Application port that routes a message to its handler: `dispatch` (command), `ask` (query), `publish` (events) | Middleware (planned, [ADR-0014](decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)) | `src/application/*/` `*-bus.ts` |
+| Clock | Port that supplies the current time (`now`), so domain code never reads the system clock; `SystemClock` reads it, `FixedClock` freezes it for tests | — | `src/application/clock/clock.ts:IClock`, `src/infrastructure/clock/` |
+| Persistence mapper | Contract that converts an aggregate to the stored model (`toPersistence`) and back (`toDomain`); the aggregate is never the stored model ([ADR-0015](decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) | Repository | `src/infrastructure/persistence/persistence-mapper.ts:IPersistenceMapper` |
+| Port / adapter | A contract in the core layers and its implementation in `infrastructure`; the kit ships in-memory adapters only ([ADR-0002](decisions/0002-buses-are-application-ports-with-in-memory-adapters.md)) | — | `src/infrastructure/` |
+| Message type | The message's class, used by the in-memory buses as routing key | Event name (`EVENT_NAME`, used by serialization and routing) | `src/infrastructure/buses/message-type.ts:MessageType` |
+
+## Edges
+
+| Term | Meaning | Not to be confused with | In code |
+|---|---|---|---|
+| Problem Details | RFC 9457 error body (`type`, `title`, `status`, `detail`, `instance`, plus `code` and optional `errors`), media type `application/problem+json` | `ProblemDetailsError` (its client-side reading) | `src/transport/errors/problem-details.ts:toProblemDetails` |
+| Error status registry | Per-context map from exception `code` to HTTP status; unregistered codes answer 500 ([ADR-0006](decisions/0006-http-status-comes-from-a-per-context-registry.md)) | — | `src/transport/errors/error-status-registry.ts:ErrorStatusRegistry` |
+| Request issue | One problem in a request: `detail` plus a JSON `pointer` or a query `parameter` | — | `src/transport/errors/invalid-request.exception.ts` |
+| Standard Schema | Validator interface shared by Zod, Valibot, ArkType and others; the kit copies its types and has no runtime dependency on any validator | — | `src/transport/validation/standard-schema.ts` |
+| Request state | One request's state for a UI: `idle`, `loading`, `success` or `error` | — | `src/presentation/state/request-state.ts:RequestState` |
