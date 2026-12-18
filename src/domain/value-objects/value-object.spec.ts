@@ -34,6 +34,45 @@ class Point extends ValueObject<PointPrimitives> {
   }
 }
 
+// One union of array, record and scalar primitives so equals() can be checked across shapes of the same class.
+type MixedPrimitives = readonly number[] | { readonly [key: string]: number } | string;
+
+class Mixed extends ValueObject<MixedPrimitives> {
+  protected validate(): void {}
+
+  toPrimitives(): MixedPrimitives {
+    return this._value;
+  }
+}
+
+describe('ValueObject with array primitives', () => {
+  it('is equal when arrays have the same length and equal elements in order', () => {
+    expect(new Mixed([1, 2, 3]).equals(new Mixed([1, 2, 3]))).toBe(true);
+  });
+
+  it('is not equal when arrays differ in length, order or any element', () => {
+    expect(new Mixed([1, 2, 3]).equals(new Mixed([1, 2]))).toBe(false);
+    expect(new Mixed([1, 2, 3]).equals(new Mixed([1, 3, 2]))).toBe(false);
+    expect(new Mixed([1, 2, 3]).equals(new Mixed([1, 2, 4]))).toBe(false);
+  });
+
+  it('compares NaN elements equal, like scalars', () => {
+    expect(new Mixed([NaN]).equals(new Mixed([NaN]))).toBe(true);
+  });
+
+  it('is not equal to a record primitive, even with matching numeric keys', () => {
+    expect(new Mixed([1, 2, 3]).equals(new Mixed({ 0: 1, 1: 2, 2: 3 }))).toBe(false);
+  });
+
+  it('is not equal between an empty array and an empty record', () => {
+    expect(new Mixed([]).equals(new Mixed({}))).toBe(false);
+  });
+
+  it('is not equal to a scalar primitive', () => {
+    expect(new Mixed([1, 2, 3]).equals(new Mixed('scalar'))).toBe(false);
+  });
+});
+
 describe('ValueObject with composite primitives', () => {
   it('is equal when every field of the primitives is equal', () => {
     expect(new Point({ x: 1, y: 2 }).equals(new Point({ x: 1, y: 2 }))).toBe(true);

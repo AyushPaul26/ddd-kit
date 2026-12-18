@@ -7,13 +7,16 @@ import { DomainException } from '../../domain/value-objects/domain.exception.js'
 import { FieldIsRequiredException } from '../../domain/value-objects/field-is-required.exception.js';
 import { InvalidBooleanException } from '../../domain/value-objects/boolean/invalid-boolean.exception.js';
 import { InvalidDateException } from '../../domain/value-objects/date/invalid-date.exception.js';
+import { InvalidDimensionsException } from '../../domain/value-objects/dimensions/invalid-dimensions.exception.js';
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { InvalidFilenameException } from '../../domain/value-objects/filename/invalid-filename.exception.js';
 import { InvalidIpException } from '../../domain/value-objects/ip/invalid-ip.exception.js';
+import { InvalidLengthUnitException } from '../../domain/value-objects/length-unit/invalid-length-unit.exception.js';
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidMimeTypeException } from '../../domain/value-objects/mime-type/invalid-mime-type.exception.js';
 import { InvalidNumberException } from '../../domain/value-objects/number/invalid-number.exception.js';
+import { InvalidNumericRangeException } from '../../domain/value-objects/numeric-range/invalid-numeric-range.exception.js';
 import { InvalidPhoneException } from '../../domain/value-objects/phone/invalid-phone.exception.js';
 import { InvalidPhoneCodeException } from '../../domain/value-objects/phone-code/invalid-phone-code.exception.js';
 import { InvalidSlugException } from '../../domain/value-objects/slug/invalid-slug.exception.js';
@@ -21,6 +24,7 @@ import { InvalidStringException } from '../../domain/value-objects/string/invali
 import { InvalidTimezoneException } from '../../domain/value-objects/timezone/invalid-timezone.exception.js';
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
+import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
 import { PROBLEM_JSON_MEDIA_TYPE, toProblemDetails } from './problem-details.js';
@@ -45,13 +49,16 @@ describe('ErrorStatusRegistry', () => {
   it.each([
     InvalidBooleanException.CODE,
     InvalidDateException.CODE,
+    InvalidDimensionsException.CODE,
     InvalidEmailException.CODE,
     InvalidEnumException.CODE,
     InvalidFilenameException.CODE,
     InvalidIpException.CODE,
+    InvalidLengthUnitException.CODE,
     InvalidLocaleException.CODE,
     InvalidMimeTypeException.CODE,
     InvalidNumberException.CODE,
+    InvalidNumericRangeException.CODE,
     InvalidPhoneException.CODE,
     InvalidPhoneCodeException.CODE,
     InvalidSlugException.CODE,
@@ -59,6 +66,7 @@ describe('ErrorStatusRegistry', () => {
     InvalidTimezoneException.CODE,
     InvalidUrlException.CODE,
     InvalidUuidException.CODE,
+    InvalidVectorException.CODE,
     InvalidFilterFieldException.CODE,
     FieldIsRequiredException.CODE,
     InvalidRequestException.CODE,

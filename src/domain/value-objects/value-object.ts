@@ -1,15 +1,22 @@
 type Scalar = string | number | boolean;
 
 /**
- * What `toPrimitives()` may return: a scalar, or a flat record of scalars for composite value objects.
- * Declare composite primitives with a `type` alias; an `interface` has no index signature and is rejected.
+ * What `toPrimitives()` may return: a scalar, a readonly array of scalars, or a flat record of scalars for
+ * composite value objects. Declare composite primitives with a `type` alias; an `interface` has no index
+ * signature and is rejected.
  */
-export type ValueObjectPrimitives = Scalar | { readonly [key: string]: Scalar };
+export type ValueObjectPrimitives = Scalar | readonly Scalar[] | { readonly [key: string]: Scalar };
+
+const isScalarArray = (primitives: ValueObjectPrimitives): primitives is readonly Scalar[] =>
+  Array.isArray(primitives);
 
 const isRecord = (primitives: ValueObjectPrimitives): primitives is { readonly [key: string]: Scalar } =>
-  typeof primitives === 'object';
+  typeof primitives === 'object' && !Array.isArray(primitives);
 
 const primitivesEqual = (a: ValueObjectPrimitives, b: ValueObjectPrimitives): boolean => {
+  if (isScalarArray(a) && isScalarArray(b)) {
+    return a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+  }
   if (!isRecord(a) || !isRecord(b)) return Object.is(a, b);
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => key in b && Object.is(a[key], b[key]));
