@@ -1,13 +1,16 @@
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { InvalidBooleanException } from '../../domain/value-objects/boolean/invalid-boolean.exception.js';
+import { InvalidColorException } from '../../domain/value-objects/color/invalid-color.exception.js';
 import { InvalidDateException } from '../../domain/value-objects/date/invalid-date.exception.js';
 import { InvalidDimensionsException } from '../../domain/value-objects/dimensions/invalid-dimensions.exception.js';
 import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
 import { InvalidEnumException } from '../../domain/value-objects/enum/invalid-enum.exception.js';
 import { FieldIsRequiredException } from '../../domain/value-objects/field-is-required.exception.js';
 import { InvalidFilenameException } from '../../domain/value-objects/filename/invalid-filename.exception.js';
+import { InvalidHexException } from '../../domain/value-objects/hex/invalid-hex.exception.js';
 import { InvalidIpException } from '../../domain/value-objects/ip/invalid-ip.exception.js';
+import { InvalidJsonException } from '../../domain/value-objects/json/invalid-json.exception.js';
 import { InvalidLengthUnitException } from '../../domain/value-objects/length-unit/invalid-length-unit.exception.js';
 import { InvalidLocaleException } from '../../domain/value-objects/locale/invalid-locale.exception.js';
 import { InvalidMimeTypeException } from '../../domain/value-objects/mime-type/invalid-mime-type.exception.js';
@@ -28,12 +31,15 @@ const UNREGISTERED_STATUS = 500;
 /** The codes of the kit's own exceptions. A context can override any of them. */
 const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidBooleanException.CODE]: 400,
+  [InvalidColorException.CODE]: 400,
   [InvalidDateException.CODE]: 400,
   [InvalidDimensionsException.CODE]: 400,
   [InvalidEmailException.CODE]: 400,
   [InvalidEnumException.CODE]: 400,
   [InvalidFilenameException.CODE]: 400,
+  [InvalidHexException.CODE]: 400,
   [InvalidIpException.CODE]: 400,
+  [InvalidJsonException.CODE]: 400,
   [InvalidLengthUnitException.CODE]: 400,
   [InvalidLocaleException.CODE]: 400,
   [InvalidMimeTypeException.CODE]: 400,

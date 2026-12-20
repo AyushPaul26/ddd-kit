@@ -124,11 +124,30 @@ classDiagram
     ValueObject <|-- IpValueObject
     ValueObject <|-- PhoneValueObject
     ValueObject <|-- PhoneCodeValueObject
+    class ColorValueObject {
+        +value string (trimmed, lowercased)
+        +toHex() string
+        +toRgb() string
+        +toHsl() string
+        +toPrimitives() string
+    }
+    class HexValueObject {
+        +value string (lowercased)
+        +toNumber() number
+        +toPrimitives() string
+    }
+    class JsonValueObject {
+        +value Record<string, unknown>
+        +toPrimitives() string (compact JSON)
+    }
     ValueObject <|-- FilenameValueObject
     ValueObject <|-- MimeTypeValueObject
+    ValueObject <|-- ColorValueObject
+    ValueObject <|-- HexValueObject
+    ValueObject <|-- JsonValueObject
 ```
 
-The ten ports take no options: each constructor receives a single string, normalizes it, and the
+The string ports take no options: each constructor receives a single string, normalizes it, and the
 base constructor runs `validate()` (see the table below and the
 [data model](data.md) normalization dictionary).
 
@@ -140,7 +159,7 @@ time-ordered UUID (RFC 9562 v7) via the `uuid` package; it is not a value object
 `ValueObject`'s constructor sets `_value` and `options`, then runs the mandatory `validate()`, so
 validation happens on construction and can read both
 (`src/domain/value-objects/value-object.ts`). Each rule below is read from the subclass's
-`validate()`; every failure throws the listed exception. The ten nestjs-kit ports normalize the
+`validate()`; every failure throws the listed exception. The nestjs-kit ports normalize the
 input in their constructor (lowercase, trim, strip or prepend `+`); nullish input is coerced to
 `''` so validation fails with the typed exception instead of a `TypeError`.
 
@@ -162,6 +181,9 @@ input in their constructor (lowercase, trim, strip or prepend `+`); nullish inpu
 | `PhoneCodeValueObject` | none | after normalization, length 2-5; must match `^\+[1-9]\d{0,3}$`; must be in a fixed allowlist ported from the reference |
 | `FilenameValueObject` | none | non-empty; at most 255 characters; not `.` or `..`; no path separators (`/`, `\`) or control characters (`\x00`-`\x1f`) |
 | `MimeTypeValueObject` | none | non-empty; at most 255 characters; must match `type/subtype` (`^[a-zA-Z0-9][\w!#$&\-^.+]*\/[a-zA-Z0-9][\w!#$&\-^.+]*$` before lowercasing) |
+| `ColorValueObject` | none | non-empty; must be hex (`#fff` or `#ffffff`), `rgb(r,g,b)`, `hsl(h,s%,l%)`, or one of the 14 fixed named colors (patterns and list verbatim from the reference); `toHex`/`toRgb`/`toHsl` convert with the standard algorithms (3-digit hex is expanded before parsing) |
+| `HexValueObject` | none | non-empty after lowercasing; must match `^[0-9a-fA-F]+$`; `toNumber()` parses base 16 |
+| `JsonValueObject` | `allowEmpty?`, `maxDepth?`, `requiredKeys?`, `allowedKeys?`, `schema?` | strings must parse to a JSON object (not an array or primitive); empty allowed unless `allowEmpty: false`; then depth, required keys, allowed keys, and a simple type-schema check, in `validate()` order |
 
 > The locale allowlist contains compound tags (`en-US`, ...), but the two-letter pattern runs
 > first, so only two-letter codes can pass validation; the source comments mark the compound
@@ -201,6 +223,9 @@ as that literal. The set of codes stays open: each bounded context adds its own.
 | `InvalidPhoneCodeException` | `INVALID_PHONE_CODE` | `Invalid phone code: <reason>` | `PhoneCodeValueObject.validate` |
 | `InvalidFilenameException` | `INVALID_FILENAME` | `Invalid filename: <reason>` | `FilenameValueObject.validate` |
 | `InvalidMimeTypeException` | `INVALID_MIME_TYPE` | `Invalid MIME type: <reason>` | `MimeTypeValueObject.validate` |
+| `InvalidColorException` | `INVALID_COLOR` | `Invalid color: <reason>` | `ColorValueObject.validate` |
+| `InvalidHexException` | `INVALID_HEX` | `Invalid hex: <reason>` | `HexValueObject.validate` |
+| `InvalidJsonException` | `INVALID_JSON` | `Invalid JSON: <reason>` | `JsonValueObject.validate` |
 
 `src/domain/value-objects/domain.exception.spec.ts` pins the seven codes above (plus
 `INVALID_FILTER_FIELD` from the querying area); each port's own spec pins its code (e.g.

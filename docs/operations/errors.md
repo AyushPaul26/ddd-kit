@@ -39,6 +39,9 @@ The sections below are grouped by the subpath export that ships each class. `Han
 | `InvalidDateException` | `INVALID_DATE` | `DomainException` | invalid Date, before `min`, after `max`; bad bounds | `src/domain/value-objects/date/date.value-object.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
 | `InvalidEnumException` | `INVALID_ENUM` | `DomainException` | empty or duplicated values, value not in the list | `src/domain/value-objects/enum/enum.value-object.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
 | `InvalidUuidException` | `INVALID_UUID` | `DomainException` | not a well-formed UUID, or wrong version | `src/domain/value-objects/uuid/uuid.value-object.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
+| `InvalidColorException` | `INVALID_COLOR` | `DomainException` | empty, or neither hex (`#fff`, `#ffffff`), `rgb(r,g,b)`, `hsl(h,s%,l%)`, nor one of the fixed named colors | `src/domain/value-objects/color/color.value-object.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
+| `InvalidHexException` | `INVALID_HEX` | `DomainException` | empty, or not a hexadecimal string | `src/domain/value-objects/hex/hex.value-object.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
+| `InvalidJsonException` | `INVALID_JSON` | `DomainException` | not a JSON object (array, primitive, or malformed string), empty when `allowEmpty: false`, or a depth/required-keys/allowed-keys/schema violation | `src/domain/value-objects/json/json.value-object.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
 | `InvalidFilterFieldException` | `INVALID_FILTER_FIELD` | `DomainException` | `FilterFieldRegistry` does not know the field, or the operator is not allowed on it | `src/domain/querying/filter-field-registry/filter-field-registry.ts` | 400 | TBD (owner: Javier Plaza Sisqués) |
 | `VersionConflictException` | `VERSION_CONFLICT` | `DomainException` | optimistic locking: the stored version is not the one the aggregate was loaded at; carries `expectedVersion`, `actualVersion` | `src/infrastructure/repositories/in-memory-write-repository.ts` | 409 | yes (reloads and retries, per its comment) |
 
@@ -82,7 +85,7 @@ Not raised by the kit's backend; these are the client-side codes.
 
 ## Default statuses of the kit
 
-`KIT_STATUSES` registers 400 for `INVALID_BOOLEAN`, `INVALID_DATE`, `INVALID_EMAIL`, `INVALID_ENUM`, `INVALID_FILENAME`, `INVALID_IP`, `INVALID_LOCALE`, `INVALID_MIME_TYPE`, `INVALID_NUMBER`, `INVALID_PHONE`, `INVALID_PHONE_CODE`, `INVALID_SLUG`, `INVALID_STRING`, `INVALID_TIMEZONE`, `INVALID_URL`, `INVALID_UUID`, `INVALID_FILTER_FIELD`, `FIELD_IS_REQUIRED`, `INVALID_REQUEST` (19 codes), and 409 for `VERSION_CONFLICT` (`error-status-registry.ts`). A context may override any of them (`new ErrorStatusRegistry({ [InvalidUuidException.CODE]: 404 })`, `src/transport/errors/problem-details.spec.ts`).
+`KIT_STATUSES` registers 400 for `INVALID_BOOLEAN`, `INVALID_COLOR`, `INVALID_DATE`, `INVALID_EMAIL`, `INVALID_ENUM`, `INVALID_FILENAME`, `INVALID_HEX`, `INVALID_IP`, `INVALID_JSON`, `INVALID_LOCALE`, `INVALID_MIME_TYPE`, `INVALID_NUMBER`, `INVALID_PHONE`, `INVALID_PHONE_CODE`, `INVALID_SLUG`, `INVALID_STRING`, `INVALID_TIMEZONE`, `INVALID_URL`, `INVALID_UUID`, `INVALID_FILTER_FIELD`, `FIELD_IS_REQUIRED`, `INVALID_REQUEST` (22 codes), and 409 for `VERSION_CONFLICT` (`error-status-registry.ts`). A context may override any of them (`new ErrorStatusRegistry({ [InvalidUuidException.CODE]: 404 })`, `src/transport/errors/problem-details.spec.ts`).
 
 > Inferred: the two `Handler*` codes are left unregistered because they are wiring mistakes that should never reach a client; registering them as 500 explicitly would only make the intent explicit.
 
