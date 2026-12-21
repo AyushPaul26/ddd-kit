@@ -53,6 +53,7 @@ Composite value-object primitives must be declared with a `type` alias: an `inte
 | Events | `IEventHandler`, `IEventBus` (`publish`) |
 | Clock | `IClock` (`now`) |
 | Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation. For `publish` the middleware receives the whole batch of events as one message, and `next` may be called at most once |
+| Execution context | `IExecutionContext`, `IHandledMessage`, the `IExecutionContextStore` port with `configureExecutionContextStore`, `runWithMessage`, `currentHandledMessage` and `currentExecutionContext`: the context of the message being handled travels without being passed by hand ([ADR-0014](docs/decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)) |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
@@ -73,7 +74,8 @@ In-memory adapters with no framework, for tests and prototypes. Nothing survives
 
 | Area | Exports |
 | --- | --- |
-| Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException`; each bus runs its registered middlewares in registration order (`use`) |
+| Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException`; each bus runs its registered middlewares in registration order (`use`), and `dispatch` / `ask` take an optional execution context |
+| Execution context | `AsyncLocalStorageExecutionContextStore`: the `AsyncLocalStorage` store for Node, isolating concurrent runs; configure it once at the composition root, and events recorded while handling take its context automatically |
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
 | Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
 | Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |

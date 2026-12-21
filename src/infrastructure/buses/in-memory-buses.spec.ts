@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { Command } from '../../application/commands/command.js';
+import type { IExecutionContext, IHandledMessage } from '../../application/execution-context/execution-context.js';
+import {
+  configureExecutionContextStore,
+  currentExecutionContext,
+  currentHandledMessage,
+  runWithMessage,
+} from '../../application/execution-context/execution-context-store.js';
 import { Query } from '../../application/queries/query.js';
 import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
+import { AsyncLocalStorageExecutionContextStore } from '../execution-context/async-local-storage-execution-context-store.js';
 import { HandlerAlreadyRegisteredException } from './handler-already-registered.exception.js';
 import { HandlerNotFoundException } from './handler-not-found.exception.js';
 import { InMemoryCommandBus } from './in-memory-command-bus.js';
@@ -244,6 +252,177 @@ describe('InMemoryCommandBus', () => {
     );
     expect(handled).toBe(1);
   });
+
+  it('runs the handler with the explicit context as the ambient handled message', async () => {
+    const bus = new InMemoryCommandBus();
+    const command = new PlaceOrder('book');
+    const context: IExecutionContext = {
+      correlationId: 'corr-explicit',
+      causationId: 'cause-1',
+      userId: 'user-1',
+      tenantId: 'tenant-1',
+    };
+    let seenContext: IExecutionContext | undefined;
+    let seenMessage: IHandledMessage | undefined;
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        seenContext = currentExecutionContext();
+        seenMessage = currentHandledMessage();
+        return 'ok';
+      },
+    });
+
+    await bus.dispatch(command, context);
+
+    expect(seenContext).toEqual(context);
+    expect(seenMessage).toEqual({ context, messageId: command.id });
+    expect(currentHandledMessage()).toBeUndefined();
+  });
+
+  it('uses the explicit context even when another message is ambient', async () => {
+    const bus = new InMemoryCommandBus();
+    const context: IExecutionContext = {
+      correlationId: 'corr-explicit',
+      causationId: null,
+      userId: null,
+      tenantId: null,
+    };
+    const ambient: IHandledMessage = {
+      context: { correlationId: 'corr-ambient', causationId: null, userId: 'user-1', tenantId: 'tenant-1' },
+      messageId: 'outer-message',
+    };
+    let seenContext: IExecutionContext | undefined;
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        seenContext = currentExecutionContext();
+        return 'ok';
+      },
+    });
+
+    await runWithMessage(ambient, () => bus.dispatch(new PlaceOrder('book'), context));
+
+    expect(seenContext).toEqual(context);
+  });
+
+  it('derives the context from the ambient handled message when none is given', async () => {
+    const bus = new InMemoryCommandBus();
+    const ambient: IHandledMessage = {
+      context: { correlationId: 'corr-ambient', causationId: 'cause-outer', userId: 'user-1', tenantId: 'tenant-1' },
+      messageId: 'outer-message',
+    };
+    let seenContext: IExecutionContext | undefined;
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        seenContext = currentExecutionContext();
+        return 'ok';
+      },
+    });
+
+    await runWithMessage(ambient, () => bus.dispatch(new PlaceOrder('book')));
+
+    expect(seenContext).toEqual({
+      correlationId: 'corr-ambient',
+      causationId: 'outer-message',
+      userId: 'user-1',
+      tenantId: 'tenant-1',
+    });
+  });
+
+  it('derives a fresh context when no message is being handled', async () => {
+    const bus = new InMemoryCommandBus();
+    const seen: (IExecutionContext | undefined)[] = [];
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        seen.push(currentExecutionContext());
+        return 'ok';
+      },
+    });
+
+    await bus.dispatch(new PlaceOrder('a'));
+    await bus.dispatch(new PlaceOrder('b'));
+
+    expect(seen).toHaveLength(2);
+    for (const context of seen) {
+      expect(context).toMatchObject({ causationId: null, userId: null, tenantId: null });
+      expect(context?.correlationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    }
+    expect(seen[0]?.correlationId).not.toBe(seen[1]?.correlationId);
+  });
+
+  it('makes the handled message visible to middlewares and the handler, and clears it afterwards', async () => {
+    const bus = new InMemoryCommandBus();
+    const command = new PlaceOrder('book');
+    const seenMessageIds: (string | null | undefined)[] = [];
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        seenMessageIds.push(currentHandledMessage()?.messageId);
+        return 'ok';
+      },
+    });
+    bus.use({
+      handle: async (_message, next) => {
+        seenMessageIds.push(currentHandledMessage()?.messageId);
+        return next();
+      },
+    });
+
+    await bus.dispatch(command);
+
+    expect(seenMessageIds).toEqual([command.id, command.id]);
+    expect(currentHandledMessage()).toBeUndefined();
+  });
+
+  it('inherits the correlation and points causation at the outer command when a handler dispatches another command', async () => {
+    const bus = new InMemoryCommandBus();
+    const command = new PlaceOrder('book');
+    let outerCorrelationId: string | undefined;
+    let innerContext: IExecutionContext | undefined;
+    bus.register(CancelOrder, {
+      execute: async () => {
+        innerContext = currentExecutionContext();
+        return undefined;
+      },
+    });
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        outerCorrelationId = currentExecutionContext()?.correlationId;
+        await bus.dispatch(new CancelOrder());
+        return 'ok';
+      },
+    });
+
+    await bus.dispatch(command);
+
+    expect(outerCorrelationId).toBeDefined();
+    expect(innerContext).toMatchObject({ correlationId: outerCorrelationId, causationId: command.id });
+  });
+
+  // Last in this block on purpose: it swaps the global store and never restores it, the way a composition root does.
+  it('keeps concurrent dispatches on the configured store apart, each deriving from its own message', async () => {
+    configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore());
+    const bus = new InMemoryCommandBus();
+    const seen: { correlationId: string | undefined; causationId: string | null | undefined }[] = [];
+    bus.register(PlaceOrder, {
+      execute: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        seen.push({
+          correlationId: currentExecutionContext()?.correlationId,
+          causationId: currentHandledMessage()?.context.causationId,
+        });
+        return 'ok';
+      },
+    });
+
+    const results = await Promise.all([
+      bus.dispatch(new PlaceOrder('book'), { correlationId: 'corr-a', causationId: null, userId: 'user-a', tenantId: 'tenant-a' }),
+      bus.dispatch(new PlaceOrder('pen'), { correlationId: 'corr-b', causationId: null, userId: 'user-b', tenantId: 'tenant-b' }),
+    ]);
+
+    expect(results).toEqual(['ok', 'ok']);
+    expect(seen).toContainEqual({ correlationId: 'corr-a', causationId: null });
+    expect(seen).toContainEqual({ correlationId: 'corr-b', causationId: null });
+    expect(currentHandledMessage()).toBeUndefined();
+  });
 });
 
 describe('InMemoryQueryBus', () => {
@@ -362,6 +541,92 @@ describe('InMemoryQueryBus', () => {
 
     await expect(bus.ask(new CountOrders())).rejects.toBe(failure);
     expect(log).toEqual(['before']);
+  });
+
+  it('runs the handler with the explicit context as the ambient handled message', async () => {
+    const bus = new InMemoryQueryBus();
+    const query = new CountOrders();
+    const context: IExecutionContext = {
+      correlationId: 'corr-explicit',
+      causationId: 'cause-1',
+      userId: 'user-1',
+      tenantId: null,
+    };
+    let seenMessage: IHandledMessage | undefined;
+    bus.register(CountOrders, {
+      execute: async () => {
+        seenMessage = currentHandledMessage();
+        return 3;
+      },
+    });
+
+    await bus.ask(query, context);
+
+    expect(seenMessage).toEqual({ context, messageId: query.id });
+    expect(currentHandledMessage()).toBeUndefined();
+  });
+
+  it('derives the context from the ambient handled message when none is given', async () => {
+    const bus = new InMemoryQueryBus();
+    const ambient: IHandledMessage = {
+      context: { correlationId: 'corr-ambient', causationId: null, userId: 'user-1', tenantId: 'tenant-1' },
+      messageId: 'outer-message',
+    };
+    let seenContext: IExecutionContext | undefined;
+    bus.register(CountOrders, {
+      execute: async () => {
+        seenContext = currentExecutionContext();
+        return 3;
+      },
+    });
+
+    await runWithMessage(ambient, () => bus.ask(new CountOrders()));
+
+    expect(seenContext).toEqual({
+      correlationId: 'corr-ambient',
+      causationId: 'outer-message',
+      userId: 'user-1',
+      tenantId: 'tenant-1',
+    });
+  });
+
+  it('derives a fresh context when no message is being handled', async () => {
+    const bus = new InMemoryQueryBus();
+    let seenContext: IExecutionContext | undefined;
+    bus.register(CountOrders, {
+      execute: async () => {
+        seenContext = currentExecutionContext();
+        return 3;
+      },
+    });
+
+    await bus.ask(new CountOrders());
+
+    expect(seenContext).toMatchObject({ causationId: null, userId: null, tenantId: null });
+    expect(seenContext?.correlationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it('makes the handled message visible to middlewares and the handler, and clears it afterwards', async () => {
+    const bus = new InMemoryQueryBus();
+    const query = new CountOrders();
+    const seenMessageIds: (string | null | undefined)[] = [];
+    bus.register(CountOrders, {
+      execute: async () => {
+        seenMessageIds.push(currentHandledMessage()?.messageId);
+        return 3;
+      },
+    });
+    bus.use({
+      handle: async (_message, next) => {
+        seenMessageIds.push(currentHandledMessage()?.messageId);
+        return next();
+      },
+    });
+
+    await bus.ask(query);
+
+    expect(seenMessageIds).toEqual([query.id, query.id]);
+    expect(currentHandledMessage()).toBeUndefined();
   });
 });
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { Command } from '../../application/commands/command.js';
+import type { IExecutionContext } from '../../application/execution-context/execution-context.js';
+import {
+  currentExecutionContext,
+  runWithMessage,
+} from '../../application/execution-context/execution-context-store.js';
+import { InMemoryCommandBus } from '../buses/in-memory-command-bus.js';
 import { InMemoryEventBus } from '../buses/in-memory-event-bus.js';
 import { AggregateRoot } from '../../domain/aggregate-root/aggregate-root.js';
 import { DomainEvent, generateEventMetadata } from '../../domain/events/domain-event.js';
@@ -11,6 +18,8 @@ import { InMemoryWriteRepository } from './in-memory-write-repository.js';
 
 const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+
+class IncrementCounter extends Command {}
 
 class CounterIncremented extends DomainEvent {
   static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
@@ -46,6 +55,30 @@ class Counter extends AggregateRoot<UuidValueObject> {
   }
 }
 
+class PreStampedIncremented extends DomainEvent {
+  static readonly EVENT_NAME = 'PRE_STAMPED_INCREMENTED';
+
+  constructor(correlationId: string, causationId: string) {
+    super(
+      generateEventMetadata({
+        occurredAt: new Date('2026-01-01T00:00:00Z'),
+        aggregateId: ID_A,
+        aggregateType: 'Counter',
+        aggregateVersion: 0,
+      }),
+    );
+    const envelope = this as { correlationId: string; causationId: string | null };
+    envelope.correlationId = correlationId;
+    envelope.causationId = causationId;
+  }
+}
+
+class IncrementingCounter extends Counter {
+  recordPreStamped(correlationId: string, causationId: string): void {
+    this.record(new PreStampedIncremented(correlationId, causationId));
+  }
+}
+
 interface ICounterSnapshot {
   id: string;
   value: number;
@@ -57,6 +90,22 @@ function setup() {
   eventBus.subscribe(CounterIncremented, {
     handle: async (event) => {
       published.push(event.value);
+    },
+  });
+  const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+    eventBus,
+    toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+    fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+  });
+  return { repository, published };
+}
+
+function setupEventsCapture() {
+  const eventBus = new InMemoryEventBus();
+  const published: DomainEvent[] = [];
+  eventBus.subscribe(CounterIncremented, {
+    handle: async (event) => {
+      published.push(event);
     },
   });
   const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
@@ -150,6 +199,84 @@ describe('InMemoryWriteRepository', () => {
 
     await expect(repository.findById(new UuidValueObject(ID_A))).resolves.toBeNull();
     expect((await repository.findById(new UuidValueObject(ID_B)))?.value).toBe(2);
+  });
+
+  it('stamps the recorded events with the ambient context while a message is handled', async () => {
+    const eventBus = new InMemoryEventBus();
+    const published: DomainEvent[] = [];
+    const contextsSeen: (IExecutionContext | undefined)[] = [];
+    eventBus.subscribe(CounterIncremented, {
+      handle: async (event) => {
+        published.push(event);
+        contextsSeen.push(currentExecutionContext());
+      },
+    });
+    const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+      eventBus,
+      toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+      fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+    });
+    const bus = new InMemoryCommandBus();
+    bus.register(IncrementCounter, {
+      execute: async () => {
+        const counter = new Counter(new UuidValueObject(ID_A), 0);
+        counter.increment();
+        await repository.save(counter);
+      },
+    });
+    const command = new IncrementCounter();
+    const context: IExecutionContext = {
+      correlationId: 'corr-1',
+      causationId: null,
+      userId: 'user-1',
+      tenantId: 'tenant-1',
+    };
+
+    await bus.dispatch(command, context);
+
+    expect(published).toHaveLength(1);
+    expect(published[0]?.correlationId).toBe('corr-1');
+    expect(published[0]?.causationId).toBe(command.id);
+    expect(contextsSeen).toEqual([context]);
+  });
+
+  it('leaves the recorded events with their generated envelope outside any handled message', async () => {
+    const { repository, published } = setupEventsCapture();
+    const counter = new Counter(new UuidValueObject(ID_A), 0);
+    counter.increment();
+
+    await repository.save(counter);
+
+    expect(published).toHaveLength(1);
+    expect(published[0]?.correlationId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(published[0]?.causationId).toBeNull();
+  });
+
+  it('does not erase the causation of a pre-stamped event when the handled message has no id', async () => {
+    const eventBus = new InMemoryEventBus();
+    const published: DomainEvent[] = [];
+    eventBus.subscribe(PreStampedIncremented, {
+      handle: async (event) => {
+        published.push(event);
+      },
+    });
+    const repository = new InMemoryWriteRepository<UuidValueObject, Counter, ICounterSnapshot>({
+      eventBus,
+      toSnapshot: (counter) => ({ id: counter.id.value, value: counter.value }),
+      fromSnapshot: (snapshot, version) => new Counter(new UuidValueObject(snapshot.id), snapshot.value, version),
+    });
+    const counter = new IncrementingCounter(new UuidValueObject(ID_A), 0);
+    counter.recordPreStamped('corr-recorded', 'cause-recorded');
+
+    await runWithMessage({ context: { correlationId: 'corr-handled', causationId: null, userId: null, tenantId: null }, messageId: null }, () =>
+      repository.save(counter),
+    );
+
+    expect(published).toHaveLength(1);
+    expect(published[0]?.correlationId).toBe('corr-handled');
+    expect(published[0]?.causationId).toBe('cause-recorded');
   });
 });
 

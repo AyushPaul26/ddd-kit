@@ -41,8 +41,16 @@ describe('Command', () => {
     expectTypeOf<CommandResult<PlaceOrder>>().toEqualTypeOf<string>();
   });
 
-  it('carries no runtime result field', () => {
-    expect(Object.keys(new RenameOrder('a'))).toEqual(['name']);
+  it('carries its id and its payload, and no runtime result field', () => {
+    expect(Object.keys(new RenameOrder('a'))).toEqual(['id', 'name']);
+  });
+
+  it('gives every command a unique id, a fresh uuid v7', () => {
+    const first = new RenameOrder('a');
+    const second = new RenameOrder('a');
+
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it('types the handler and the bus with the result of the command', () => {
@@ -59,7 +67,15 @@ describe('Query', () => {
     expectTypeOf<IQueryHandler<CountOrders>['execute']>().returns.toEqualTypeOf<Promise<number>>();
     const ask = (bus: IQueryBus) => bus.ask(new CountOrders());
     expectTypeOf(ask).returns.toEqualTypeOf<Promise<number>>();
-    expect(Object.keys(new CountOrders())).toEqual([]);
+    expect(Object.keys(new CountOrders())).toEqual(['id']);
+  });
+
+  it('gives every query a unique id, a fresh uuid v7', () => {
+    const first = new CountOrders();
+    const second = new CountOrders();
+
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });
 

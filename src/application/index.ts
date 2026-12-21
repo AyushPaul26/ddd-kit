@@ -7,6 +7,8 @@ export * from './commands/command-handler.js';
 export * from './events/event-bus.js';
 export * from './events/event-handler.js';
 export * from './exceptions/application.exception.js';
+export * from './execution-context/execution-context.js';
+export * from './execution-context/execution-context-store.js';
 export * from './middleware/bus-middleware.js';
 export * from './queries/query.js';
 export * from './queries/query-bus.js';

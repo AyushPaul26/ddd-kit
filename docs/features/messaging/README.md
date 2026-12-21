@@ -4,10 +4,12 @@ owner: Javier Plaza Sisqués
 sources:
   - src/application/commands/**
   - src/application/events/**
+  - src/application/execution-context/**
   - src/application/queries/**
   - src/application/exceptions/**
   - src/infrastructure/buses/**
-verified: 4794b3d
+  - src/infrastructure/execution-context/**
+verified: 011a96c
 status: current
 ---
 
@@ -65,13 +67,18 @@ flowchart TB
 
 | Component | Responsibility | Code |
 |---|---|---|
-| `Command<TResult>` | Abstract base for an intent to change state; `TResult` is only a type, `resultType` is never set | `src/application/commands/command.ts:Command` |
+| `Command<TResult>` | Abstract base for an intent to change state; carries a fresh UUID v7 `id` used for causation; `TResult` is only a type, `resultType` is never set | `src/application/commands/command.ts:Command` |
 | `CommandResult<TCommand>` | Type of what a command's handler returns (`void` when the command declares none) | `src/application/commands/command.ts:CommandResult` |
 | `ICommandHandler` | Runs one command type; exactly one handler per command type; fails by throwing | `src/application/commands/command-handler.ts:ICommandHandler` |
-| `ICommandBus` | `dispatch(command)` hands the command to its handler and returns its result | `src/application/commands/command-bus.ts:ICommandBus` |
-| `Query<TResult>` | Abstract base for a question that changes no state | `src/application/queries/query.ts:Query` |
+| `ICommandBus` | `dispatch(command, context?)` hands the command to its handler and returns its result | `src/application/commands/command-bus.ts:ICommandBus` |
+| `Query<TResult>` | Abstract base for a question that changes no state; carries a fresh UUID v7 `id` used for causation | `src/application/queries/query.ts:Query` |
 | `IQueryHandler` | Answers one query type; exactly one handler per query type; fails by throwing | `src/application/queries/query-handler.ts:IQueryHandler` |
-| `IQueryBus` | `ask(query)` hands the query to its handler and returns its answer | `src/application/queries/query-bus.ts:IQueryBus` |
+| `IQueryBus` | `ask(query, context?)` hands the query to its handler and returns its answer | `src/application/queries/query-bus.ts:IQueryBus` |
+| `IBusMiddleware` | `(message, next) => result`: a cross-cutting concern that wraps every bus operation; for `publish` the message is the whole batch | `src/application/middleware/bus-middleware.ts:IBusMiddleware` |
+| `IExecutionContext` | The context of the message being handled: `correlationId`, `causationId`, `userId`, `tenantId` (nullable ids until the ADR-0020 auth ports exist) | `src/application/execution-context/execution-context.ts:IExecutionContext` |
+| `IHandledMessage` | The message being handled as it travels: its `context` plus its `messageId` (null outside a bus dispatch) | `src/application/execution-context/execution-context.ts:IHandledMessage` |
+| `IExecutionContextStore` | The port that carries the handled message around handler execution (`run`, `current`), with `configureExecutionContextStore`, `runWithMessage`, `currentHandledMessage` and `currentExecutionContext` | `src/application/execution-context/execution-context-store.ts:IExecutionContextStore` |
+| `AsyncLocalStorageExecutionContextStore` | The Node store (`node:async_hooks`): isolates concurrent runs; the one a Node composition root configures | `src/infrastructure/execution-context/async-local-storage-execution-context-store.ts` |
 | `IEventHandler` | Reacts to one [Domain event](../../glossary.md) type; any number of handlers, or none | `src/application/events/event-handler.ts:IEventHandler` |
 | `IEventBus` | `publish(events)` delivers each event to every handler of its type, in order | `src/application/events/event-bus.ts:IEventBus` |
 | `ApplicationException` | Base of every application failure, including the bus failures below; `code` typed as a literal from `static readonly CODE` | `src/application/exceptions/application.exception.ts:ApplicationException` |
@@ -85,6 +92,29 @@ flowchart TB
 Routing is by exact class (`MessageType`), read as `message.constructor` at dispatch time. There is no
 interface-based or name-based routing, and no fallback: a subclass with no handler is a
 `HandlerNotFoundException`, even if its base class has one.
+
+## Execution context
+
+Every command and query carries a fresh UUID v7 `id`. `dispatch(command, context?)` and `ask(query, context?)`
+take an optional [execution context](../../glossary.md) — `correlationId`, `causationId`, the user and the
+tenant ([ADR-0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)). The bus
+establishes it around the whole middleware chain and the handler, so middlewares and handlers read it through
+`currentHandledMessage()` / `currentExecutionContext()` without anyone passing it by hand. When the context is
+omitted the bus derives it: the ambient handled message's correlation, user and tenant with `causationId` =
+that message's id, or a fresh context when nothing is being handled.
+
+While a message is being handled, `InMemoryWriteRepository.save` stamps the recorded events before
+publishing: each takes the context's `correlationId` and the handled message's id as `causationId`.
+
+The store behind it is a port (`IExecutionContextStore`). The default store is portable and nesting-safe, and
+nothing stays current once every run has settled; while runs overlap, a run can read the message of one that
+started after it. A Node composition root configures the isolating one:
+
+```ts
+import { configureExecutionContextStore, AsyncLocalStorageExecutionContextStore } from '@jsisques/ddd-kit/infrastructure';
+
+configureExecutionContextStore(new AsyncLocalStorageExecutionContextStore());
+```
 
 ## Error model
 
@@ -107,8 +137,9 @@ RFC 9457 [Problem Details](../../glossary.md) body; unregistered codes answer 50
 ## Not built yet
 
 - **Bus middleware and execution context** ([ADR-0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)):
-  an `IBusMiddleware` port `(message, next) => result` and a context carrying `correlationId`, `causationId`, user
-  and tenant. No `IBusMiddleware` exists in `src/`; the roadmap lists them as milestones 5 and 6 (`ROADMAP.md`).
+  shipped — `IBusMiddleware` on the three buses (issue #23) and the execution context above (issue #24).
+  What stays planned: the user and the tenant from the auth ports of ADR-0020 (issue #43), the context from
+  incoming headers (issue #44) and client correlation headers (issue #49).
 - **Cross-process delivery, retries, ordering guarantees**: the in-memory buses run in one process; those belong
   to the adapters an application writes ([ADR-0002](../../decisions/0002-buses-are-application-ports-with-in-memory-adapters.md)).
 
@@ -117,7 +148,7 @@ RFC 9457 [Problem Details](../../glossary.md) body; unregistered codes answer 50
 [Flows](flows.md) · [Glossary](../../glossary.md) · ADRs:
 [0002](../../decisions/0002-buses-are-application-ports-with-in-memory-adapters.md) (buses are ports),
 [0003](../../decisions/0003-handlers-fail-with-typed-exceptions.md) (typed exceptions),
-[0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md) (middleware, planned)
+[0014](../../decisions/0014-buses-take-middleware-and-carry-an-execution-context.md) (middleware and execution context)
 
 No `data.md` for this feature: messages carry no persisted data of their own. A command or query is a plain
 class whose fields belong to the bounded context; a domain event's only kit-defined fields are the envelope in
