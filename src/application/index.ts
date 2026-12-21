@@ -25,6 +25,7 @@ export * from './middleware/bus-middleware.js';
 export * from './observability/logger.js';
 export * from './observability/metrics.js';
 export * from './persistence/unit-of-work.js';
+export * from './projections/projection.js';
 export * from './queries/query.js';
 export * from './queries/query-bus.js';
 export * from './queries/query-handler.js';
