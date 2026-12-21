@@ -169,6 +169,27 @@ const server = new Server({ name: 'shop', version: '1.0.0' }, { capabilities: { 
 registerMcpTools(registry, server);
 ```
 
+## GraphQL
+
+`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak.
+
+`graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
+
+```ts
+import { toCriteria, toGraphQLError } from '@jsisques/ddd-kit/graphql';
+import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
+
+const criteria = toCriteria({
+  filters: [{ field: 'status', operator: 'eq', value: 'active' }],
+  sorts: [{ field: 'createdAt', direction: 'desc' }],
+  pagination: { page: 1, pageSize: 20 },
+});
+
+// In the resolver error path:
+const registry = new ErrorStatusRegistry();
+const error = toGraphQLError(cause, registry); // extensions: { code, status }
+```
+
 ## Install
 
 ```sh
@@ -187,6 +208,7 @@ Each layer ships as its own subpath export. The package root re-exports `domain`
 | `@jsisques/ddd-kit/presentation` | Frontend: view models, presenters, UI-facing mapping | domain, application |
 | `@jsisques/ddd-kit/transport` | Backend: request parsing, response envelopes, error mapping | domain, application |
 | `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application |
+| `@jsisques/ddd-kit/graphql` | Criteria and pagination inputs for GraphQL resolvers, and the mapping of exceptions to GraphQL errors (optional peer: `graphql`) | domain, application, transport |
 
 `tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import.
 

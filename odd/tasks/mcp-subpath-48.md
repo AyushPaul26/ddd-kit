@@ -45,4 +45,6 @@ L6 (verification and review outcomes): independent verifier unavailable — gent
 
 L7 (delivery): docs commit 4461cb1; PR JSisques/ddd-kit#84 opened against main with `Refs #48`; review tracking issue #83; CI pending at opening.
 
+L8 (closure): PR #84 merged to main (squash 027ee3a, 2026-12-21). Issue #48 closed as completed per user decision; review issue #83 left open for the independent outside view. Native review consent was declined twice for this feature's candidates.
+
 Risk: item 5 (adds an optional peer dependency and a devDependency; install surface changes, but the peer is optional so root installs are unaffected)
