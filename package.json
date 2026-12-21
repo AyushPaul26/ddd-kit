@@ -53,7 +53,19 @@
       "types": "./dist/transport/index.d.ts",
       "default": "./dist/transport/index.js"
     },
+    "./mcp": {
+      "types": "./dist/mcp/index.d.ts",
+      "default": "./dist/mcp/index.js"
+    },
     "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -65,6 +77,7 @@
   },
   "devDependencies": {
     "@jsisques/eslint-config": "^0.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "typescript": "~6.0.3",

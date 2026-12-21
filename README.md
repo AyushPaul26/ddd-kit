@@ -147,6 +147,28 @@ The frontend side, with no UI framework.
 | Querying | `criteriaToQueryString`, `toPageViewModel` (`totalPages`, `hasPrevious`, `hasNext`) |
 | State | `RequestState` (`idle`, `loading`, `success`, `error`) |
 
+## MCP
+
+`@jsisques/ddd-kit/mcp` exposes a registry of MCP tools that dispatch commands and queries through the application buses. Each tool builds its command or query from the serialized MCP tool input and serializes the result the bus returns (JSON by default); `registerMcpTools` puts the tools on an [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) `Server`, whose `tools/call` requests reach the buses.
+
+The MCP SDK is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
+
+```ts
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { McpToolRegistry, registerMcpTools } from '@jsisques/ddd-kit/mcp';
+
+const registry = new McpToolRegistry(commandBus, queryBus);
+
+registry.register<string>({
+  name: 'place-order',
+  description: 'Places an order',
+  createMessage: (input) => new PlaceOrder((input as { sku: string }).sku),
+});
+
+const server = new Server({ name: 'shop', version: '1.0.0' }, { capabilities: { tools: {} } });
+registerMcpTools(registry, server);
+```
+
 ## Install
 
 ```sh
@@ -164,6 +186,7 @@ Each layer ships as its own subpath export. The package root re-exports `domain`
 | `@jsisques/ddd-kit/infrastructure` | Framework-free adapters for domain and application ports | domain, application |
 | `@jsisques/ddd-kit/presentation` | Frontend: view models, presenters, UI-facing mapping | domain, application |
 | `@jsisques/ddd-kit/transport` | Backend: request parsing, response envelopes, error mapping | domain, application |
+| `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application |
 
 `tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import.
 
