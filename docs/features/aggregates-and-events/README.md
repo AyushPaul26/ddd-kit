@@ -145,10 +145,11 @@ base that `AggregateRoot` extends (commit `28aeeee`), the complete envelope with
 also ships (commit `8df920e`), and so does its unit of work: `IUnitOfWork`,
 `InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25), its event-sourced
 aggregate: `EventSourcedAggregateRoot` (issue #26), and its event store: `IEventStore`,
-`IStoredEvent` and `InMemoryEventStore` (issue #27).
+`IStoredEvent` and `InMemoryEventStore` (issue #27), and its event-sourced repository:
+`EventSourcedRepository` over `IEventStore` (issue #28).
 
 Planned by [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md),
-**not in the code yet**: `EventSourcedRepository` and snapshots (`ISnapshotStore`).
+**not in the code yet**: snapshots (`ISnapshotStore`).
 Today `InMemoryWriteRepository` uses its own `toSnapshot`/`fromSnapshot` options.
 
 ## Findings
@@ -182,5 +183,5 @@ ADRs: [0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.
 [0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md) (shipped),
 [0013](../../decisions/0013-the-kit-ports-the-value-objects-of-nestjs-kit.md),
 [0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
-(`IPersistenceMapper`, the unit of work, `EventSourcedAggregateRoot` and the event store shipped;
-`EventSourcedRepository` and snapshots planned)
+(`IPersistenceMapper`, the unit of work, `EventSourcedAggregateRoot`, the event store and
+`EventSourcedRepository` shipped; snapshots planned)

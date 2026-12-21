@@ -9,6 +9,7 @@ export * from './buses/message-type.js';
 export * from './clock/fixed-clock.js';
 export * from './clock/system-clock.js';
 export * from './execution-context/async-local-storage-execution-context-store.js';
+export * from './persistence/event-sourced-repository.js';
 export * from './persistence/in-memory-event-store.js';
 export * from './persistence/in-memory-unit-of-work.js';
 export * from './persistence/persistence-mapper.js';
