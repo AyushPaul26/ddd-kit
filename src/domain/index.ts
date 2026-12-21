@@ -1,6 +1,7 @@
 // Domain layer: aggregates, entities, value objects, domain events, criteria and repository ports.
 // Depends on nothing.
 export * from './aggregate-root/aggregate-root.js';
+export * from './aggregate-root/event-sourced-aggregate-root.js';
 export * from './builders/builder.js';
 export * from './builders/builder-factory.js';
 export * from './entity/entity.js';

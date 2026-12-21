@@ -16,6 +16,17 @@ export abstract class AggregateRoot<TId extends ValueObject<unknown, unknown>> e
     super(id);
   }
 
+  /**
+   * Sets the version. Additive surface for the event-sourced hierarchy, which advances the version
+   * when it records an event and rebuilds it when it rehydrates a history; the public behavior of
+   * `version`, `record`, `peekDomainEvents` and `clearDomainEvents` is unchanged.
+   */
+  protected setVersion(version: number): void {
+    // `version` is a readonly constructor property; this protected member is the one sanctioned
+    // place where the event-sourced hierarchy advances it (apply) or rebuilds it (rehydrate).
+    (this as { version: number }).version = version;
+  }
+
   protected record(event: DomainEvent): void {
     this.events.push(event);
   }

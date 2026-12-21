@@ -35,6 +35,9 @@ Main use cases:
   each event class declares its stable name as `static readonly EVENT_NAME`.
 - Persist an aggregate through `IWriteRepository.save`, which checks its `version` and publishes
   the recorded events after storing.
+- Subclass `EventSourcedAggregateRoot` and call `apply(event)` to change the state and record the
+  event together, or `rehydrate(events)` to rebuild the state and the version from a stored
+  history without recording anything.
 - Build an aggregate through `Builder.validate()` / `Builder.build()`, obtained from an
   `IBuilderFactory.create()`.
 - Take event timestamps from an injected `IClock` (the domain never reads the system clock) and
@@ -47,6 +50,7 @@ flowchart TB
     subgraph domain["domain subpath (no dependencies)"]
         ENT["Entity\n(identity, equals by id)"]
         AR["AggregateRoot\n(event buffer, version)"]
+        ESAR["EventSourcedAggregateRoot\n(apply, rehydrate)"]
         DE["DomainEvent\n(envelope, EVENT_NAME)"]
         GEM["generateEventMetadata"]
         BLD["Builder / IBuilderFactory"]
@@ -71,6 +75,7 @@ flowchart TB
         FC["FixedClock"]
     end
     AR -->|"extends"| ENT
+    ESAR -->|"extends"| AR
     AR -->|"record()"| DE
     DE --> GEM
     WR -.implemented by.-> IMWR
@@ -90,6 +95,7 @@ flowchart TB
 |---|---|---|
 | `Entity<TId>` | Base for every entity: holds the id and null-safe `equals` (same class and equal id); two entities with the same id are the same entity whatever their other state. | `src/domain/entity/entity.ts` |
 | `AggregateRoot<TId>` | Base for every aggregate; extends `Entity` (identity and equality come from it) and adds the optimistic-locking `version` (starts at 0) and the private event buffer with `record`, `peekDomainEvents`, `clearDomainEvents`. | `src/domain/aggregate-root/aggregate-root.ts` |
+| `EventSourcedAggregateRoot<TId>` | Base for event-sourced aggregates: extends `AggregateRoot`; `apply(event)` changes the state (via the subclass `handleChange`) and records the event together, and `rehydrate(events)` replays a stored history to rebuild the state and the version (the last event's `aggregateVersion`) without recording anything. | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
 | `DomainEvent` | Base for every domain event: the envelope (`eventId`, `schemaVersion`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `aggregateVersion`, `occurredAt`) plus the subclass payload. Each subclass declares its stable name as `static readonly EVENT_NAME`; serialization and routing use it, never the class name. Constructor is protected and requires the full metadata. | `src/domain/events/domain-event.ts` |
 | `generateEventMetadata` | Builds a fresh envelope from a required `IEventMetadataInput`: the caller supplies `occurredAt` and the aggregate identity; `eventId` (UUID v7 via `generateUuidV7`) and `correlationId` are generated unless overridden. It never reads the clock. | `src/domain/events/domain-event.ts` |
 | `IClock` | Application port that supplies the current time (`now(): Date`); domain code receives the present through it instead of reading the system clock. | `src/application/clock/clock.ts` |
@@ -127,12 +133,12 @@ base that `AggregateRoot` extends (commit `28aeeee`), the complete envelope with
 `SystemClock`/`FixedClock` and the required `occurredAt` from the caller (commit `7d91a4e`).
 `IPersistenceMapper` of [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
 also ships (commit `8df920e`), and so does its unit of work: `IUnitOfWork`,
-`InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25).
+`InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25), and its event-sourced
+aggregate: `EventSourcedAggregateRoot` (issue #26).
 
 Planned by [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md),
-**not in the code yet**: `EventSourcedAggregateRoot`, an event store,
-`EventSourcedRepository` and snapshots (`ISnapshotStore`). Today `InMemoryWriteRepository` uses
-its own `toSnapshot`/`fromSnapshot` options.
+**not in the code yet**: an event store, `EventSourcedRepository` and snapshots (`ISnapshotStore`).
+Today `InMemoryWriteRepository` uses its own `toSnapshot`/`fromSnapshot` options.
 
 ## Findings
 
@@ -165,4 +171,4 @@ ADRs: [0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.
 [0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md) (shipped),
 [0013](../../decisions/0013-the-kit-ports-the-value-objects-of-nestjs-kit.md),
 [0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
-(`IPersistenceMapper` and the unit of work shipped; the rest planned)
+(`IPersistenceMapper`, the unit of work and `EventSourcedAggregateRoot` shipped; the rest planned)
