@@ -20,6 +20,8 @@ export * from './messages/message-publisher.js';
 export * from './messages/message-serializer.js';
 export * from './messages/outbox.js';
 export * from './middleware/bus-middleware.js';
+export * from './observability/logger.js';
+export * from './observability/metrics.js';
 export * from './persistence/unit-of-work.js';
 export * from './queries/query.js';
 export * from './queries/query-bus.js';
