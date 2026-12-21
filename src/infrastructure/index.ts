@@ -11,6 +11,7 @@ export * from './clock/system-clock.js';
 export * from './execution-context/async-local-storage-execution-context-store.js';
 export * from './messaging/in-memory-message-consumer.js';
 export * from './messaging/in-memory-message-publisher.js';
+export * from './messaging/retry-policy.js';
 export * from './persistence/event-sourced-repository.js';
 export * from './persistence/every-n-events-snapshot-policy.js';
 export * from './persistence/in-memory-event-store.js';
