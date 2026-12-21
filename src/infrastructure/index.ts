@@ -9,6 +9,7 @@ export * from './buses/message-type.js';
 export * from './clock/fixed-clock.js';
 export * from './clock/system-clock.js';
 export * from './execution-context/async-local-storage-execution-context-store.js';
+export * from './messaging/in-memory-dead-letter-queue.js';
 export * from './messaging/in-memory-message-consumer.js';
 export * from './messaging/in-memory-message-publisher.js';
 export * from './messaging/retry-policy.js';

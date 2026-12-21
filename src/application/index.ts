@@ -11,6 +11,7 @@ export * from './events/integration-event.js';
 export * from './exceptions/application.exception.js';
 export * from './execution-context/execution-context.js';
 export * from './execution-context/execution-context-store.js';
+export * from './messages/dead-letter-queue.js';
 export * from './messages/event-name-registry.js';
 export * from './messages/message-consumer.js';
 export * from './messages/message-publisher.js';
