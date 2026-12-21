@@ -12,6 +12,8 @@ export * from './events/integration-event.js';
 export * from './exceptions/application.exception.js';
 export * from './execution-context/execution-context.js';
 export * from './execution-context/execution-context-store.js';
+export * from './health/health-aggregator.js';
+export * from './health/health.js';
 export * from './messages/dead-letter-queue.js';
 export * from './messages/event-name-registry.js';
 export * from './messages/inbox.js';
