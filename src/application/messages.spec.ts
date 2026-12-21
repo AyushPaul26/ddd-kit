@@ -6,6 +6,9 @@ import type { ICommandBus } from './commands/command-bus.js';
 import type { ICommandHandler } from './commands/command-handler.js';
 import type { IEventBus } from './events/event-bus.js';
 import type { IEventHandler } from './events/event-handler.js';
+import type { IntegrationEvent } from './events/integration-event.js';
+import type { IMessageConsumer, MessageHandler } from './messages/message-consumer.js';
+import type { IMessagePublisher } from './messages/message-publisher.js';
 import { Query, type QueryResult } from './queries/query.js';
 import type { IQueryBus } from './queries/query-bus.js';
 import type { IQueryHandler } from './queries/query-handler.js';
@@ -83,5 +86,23 @@ describe('events', () => {
   it('handles one event type and publishes a batch of domain events', () => {
     expectTypeOf<IEventHandler<OrderPlaced>['handle']>().parameter(0).toEqualTypeOf<OrderPlaced>();
     expectTypeOf<IEventBus['publish']>().parameter(0).toEqualTypeOf<readonly DomainEvent[]>();
+  });
+});
+
+describe('integration messaging ports', () => {
+  it('types the publisher with the integration event and returns nothing', () => {
+    expectTypeOf<IMessagePublisher['publish']>().parameter(0).toEqualTypeOf<IntegrationEvent>();
+    expectTypeOf<IMessagePublisher['publish']>().returns.toEqualTypeOf<Promise<void>>();
+  });
+
+  it('types the consumer with name-keyed handlers and a delivery that returns nothing', () => {
+    expectTypeOf<IMessageConsumer['register']>().parameter(0).toEqualTypeOf<string>();
+    expectTypeOf<IMessageConsumer['register']>().parameter(1).toEqualTypeOf<MessageHandler>();
+    expectTypeOf<IMessageConsumer['deliver']>().parameter(0).toEqualTypeOf<IntegrationEvent>();
+    expectTypeOf<IMessageConsumer['deliver']>().returns.toEqualTypeOf<Promise<void>>();
+  });
+
+  it('types the handler as sync or async over the integration event', () => {
+    expectTypeOf<MessageHandler>().toEqualTypeOf<(event: IntegrationEvent) => void | Promise<void>>();
   });
 });

@@ -12,6 +12,8 @@ export * from './exceptions/application.exception.js';
 export * from './execution-context/execution-context.js';
 export * from './execution-context/execution-context-store.js';
 export * from './messages/event-name-registry.js';
+export * from './messages/message-consumer.js';
+export * from './messages/message-publisher.js';
 export * from './messages/message-serializer.js';
 export * from './middleware/bus-middleware.js';
 export * from './persistence/unit-of-work.js';
