@@ -65,7 +65,7 @@
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "graphql": "^17.1.0"
+    "graphql": "^16.9.0 || ^17.0.0"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/sdk": {
