@@ -14,7 +14,7 @@ The code is organized by layer. The feature docs below group it by capability, s
 
 | Feature | What it does |
 |---|---|
-| [aggregates-and-events](features/aggregates-and-events/README.md) | `Entity`, `AggregateRoot`, domain events and their envelope, the clock, builders, repository ports, the persistence mapper, the unit of work and the in-memory write repository |
+| [aggregates-and-events](features/aggregates-and-events/README.md) | `Entity`, `AggregateRoot`, domain events and their envelope, the clock, builders, repository ports, the persistence mapper, the unit of work, the event store and the in-memory write repository |
 | [value-objects](features/value-objects/README.md) | `ValueObject`, its primitive subclasses and the web and file value objects, with their exceptions |
 | [messaging](features/messaging/README.md) | Commands, queries, events, their handlers and buses, and the in-memory buses |
 | [querying](features/querying/README.md) | `Criteria`, `applyCriteria`, the query-string format and the page view model |

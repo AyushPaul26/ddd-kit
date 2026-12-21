@@ -194,10 +194,26 @@ inside the unit of work: `handle(message, next)` returns `unitOfWork.run(next)`,
 runs inside the transaction and any change it registered commits or is discarded with the command.
 The buses are untouched (ADR-0014) and the middleware never calls `next` twice.
 
+### Event store (`src/domain/events/event-store.ts`, `src/infrastructure/persistence/in-memory-event-store.ts`)
+
+`IEventStore` is the storage of event-sourced aggregates as streams of `DomainEvent`
+([ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
+
+| Member | Meaning |
+|---|---|
+| `append(stream, events, expectedVersion)` | Stores the batch only when the stream is at `expectedVersion` (0 for a never-written stream; the stored version is the last event's `aggregateVersion`). On a mismatch it throws `VersionConflictException` and stores nothing. |
+| `read(stream, fromVersion)` | The stream events with `aggregateVersion >= fromVersion`, in stream order (`0` returns the whole stream); an unknown stream is empty. |
+| `readAll(fromPosition)` | Every stored event with `position >= fromPosition`, in one global order: by position, the append order the store assigned across streams. Feeds the projections of [ADR-0019](../../decisions/0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md). |
+
+`IStoredEvent` pairs each stored `DomainEvent` with its `position`: a monotonic number the store
+assigns to each appended event (consecutive within one append batch). `InMemoryEventStore`
+(infrastructure) implements the port for tests and prototypes: one process, nothing survives a
+restart.
+
 ## Retention
 
-`InMemoryWriteRepository` keeps everything in one process and loses it on restart
-(`delete` removes one id). No other retention rule exists in the kit.
+`InMemoryWriteRepository` and `InMemoryEventStore` keep everything in one process and lose it on
+restart (`delete` removes one id). No other retention rule exists in the kit.
 
 ## Open questions
 

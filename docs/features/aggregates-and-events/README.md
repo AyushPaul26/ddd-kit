@@ -27,7 +27,8 @@ base with identity, an [aggregate root](../../glossary.md) that extends it and r
 [repository ports](../../glossary.md) that store aggregates and publish their events, the
 [Clock](../../glossary.md) port that supplies event timestamps, the
 [persistence mapper](../../glossary.md) contract that converts aggregates to and from the
-stored model and the [unit of work](../../glossary.md) a command runs in.
+stored model, the [unit of work](../../glossary.md) a command runs in and the [event store](../../glossary.md)
+that persists event-sourced aggregates as streams of events.
 
 Main use cases:
 
@@ -42,6 +43,9 @@ Main use cases:
   `IBuilderFactory.create()`.
 - Take event timestamps from an injected `IClock` (the domain never reads the system clock) and
   convert aggregates to the stored shape with an `IPersistenceMapper`.
+- Persist event-sourced aggregates through `IEventStore.append(stream, events, expectedVersion)`
+  (optimistic concurrency: a mismatch throws `VersionConflictException`), replay a stream with
+  `read(stream, fromVersion)` to rehydrate, and feed projections with `readAll(fromPosition)`.
 
 ## Components (C4 level 3)
 
@@ -57,6 +61,7 @@ flowchart TB
         WR["IWriteRepository (port)"]
         RR["IReadRepository (port)"]
         VCE["VersionConflictException"]
+        ES["IEventStore (port)"]
     end
     subgraph application["application subpath"]
         EB["IEventBus (port)"]
@@ -71,6 +76,7 @@ flowchart TB
         IPM["IPersistenceMapper (contract)"]
         IMUOW["InMemoryUnitOfWork"]
         UOWMW["UnitOfWorkCommandBusMiddleware"]
+        IMES["InMemoryEventStore"]
         SC["SystemClock"]
         FC["FixedClock"]
     end
@@ -89,6 +95,8 @@ flowchart TB
     FC -.implements.-> CLK
     IMUOW -.implements.-> UOW
     UOWMW -->|"run(next)"| UOW
+    IMES -.implements.-> ES
+    IMES -->|"version mismatch"| VCE
 ```
 
 | Component | Responsibility | Code |
@@ -104,6 +112,8 @@ flowchart TB
 | `IUnitOfWork` | Port for the transaction a command runs in: `run(work)` commits the changes registered inside the work when it succeeds and discards them when it throws. | `src/application/persistence/unit-of-work.ts` |
 | `InMemoryUnitOfWork` | In-memory unit of work for tests and prototypes: `registerChange` adds a change to the running work (a stack, so nested runs each get their own scope), commits run in registration order, a throwing work discards them; `UnitOfWorkNotActiveException` when registering outside a work. One process, nothing survives a restart. | `src/infrastructure/persistence/in-memory-unit-of-work.ts` |
 | `UnitOfWorkCommandBusMiddleware` | `IBusMiddleware` that runs each command inside the unit of work (`handle` returns `unitOfWork.run(next)`): register it at the composition root with `bus.use(...)`. | `src/infrastructure/persistence/unit-of-work-middleware.ts` |
+| `IEventStore` / `IStoredEvent` | Event store port: `append(stream, events, expectedVersion)` stores a batch only when the stream is at `expectedVersion` (0 for a never-written stream) and throws `VersionConflictException` otherwise; `read(stream, fromVersion)` returns the stream events with `aggregateVersion >= fromVersion`; `readAll(fromPosition)` returns every stored event with `position >= fromPosition` in one global order. `IStoredEvent` pairs each event with its monotonic position. | `src/domain/events/event-store.ts` |
+| `InMemoryEventStore` | In-memory event store for tests and prototypes: per-stream append order, version check before storing anything, consecutive positions per appended event, one process, nothing survives a restart. | `src/infrastructure/persistence/in-memory-event-store.ts` |
 | `Builder<TProduct>` | Base for aggregate builders: `requiredFields()` + `validate()` (throws `FieldIsRequiredException`) + abstract `build()`. | `src/domain/builders/builder.ts` |
 | `IBuilderFactory<TBuilder>` | Stateless factory injected into handlers; `create()` returns a fresh stateful builder per execution. | `src/domain/builders/builder-factory.ts` |
 | `IWriteRepository` | Write port: `save`, `findById`, `delete`. | `src/domain/repositories/write.repository.ts` |
@@ -133,11 +143,12 @@ base that `AggregateRoot` extends (commit `28aeeee`), the complete envelope with
 `SystemClock`/`FixedClock` and the required `occurredAt` from the caller (commit `7d91a4e`).
 `IPersistenceMapper` of [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
 also ships (commit `8df920e`), and so does its unit of work: `IUnitOfWork`,
-`InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25), and its event-sourced
-aggregate: `EventSourcedAggregateRoot` (issue #26).
+`InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25), its event-sourced
+aggregate: `EventSourcedAggregateRoot` (issue #26), and its event store: `IEventStore`,
+`IStoredEvent` and `InMemoryEventStore` (issue #27).
 
 Planned by [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md),
-**not in the code yet**: an event store, `EventSourcedRepository` and snapshots (`ISnapshotStore`).
+**not in the code yet**: `EventSourcedRepository` and snapshots (`ISnapshotStore`).
 Today `InMemoryWriteRepository` uses its own `toSnapshot`/`fromSnapshot` options.
 
 ## Findings
@@ -171,4 +182,5 @@ ADRs: [0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.
 [0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md) (shipped),
 [0013](../../decisions/0013-the-kit-ports-the-value-objects-of-nestjs-kit.md),
 [0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
-(`IPersistenceMapper`, the unit of work and `EventSourcedAggregateRoot` shipped; the rest planned)
+(`IPersistenceMapper`, the unit of work, `EventSourcedAggregateRoot` and the event store shipped;
+`EventSourcedRepository` and snapshots planned)
