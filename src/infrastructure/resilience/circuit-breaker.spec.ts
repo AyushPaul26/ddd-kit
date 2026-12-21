@@ -1,0 +1,304 @@
+import { describe, expect, it } from 'vitest';
+import type { IClock } from '../../application/clock/clock.js';
+import { CircuitBreaker } from './circuit-breaker.js';
+import { CircuitOpenException } from './circuit-breaker.js';
+import { RetryPolicy } from '../messaging/retry-policy.js';
+
+/** Advanceable fake clock local to this spec, following the repo convention of no fake timers. */
+class AdvanceableClock implements IClock {
+  private currentMs: number;
+
+  constructor(startMs: number) {
+    this.currentMs = startMs;
+  }
+
+  now(): Date {
+    return new Date(this.currentMs);
+  }
+
+  advanceBy(milliseconds: number): void {
+    this.currentMs += milliseconds;
+  }
+}
+
+const BASE_MS = 1_700_000_000_000;
+
+function failingWork(calls: { count: number }): () => Promise<string> {
+  return async () => {
+    calls.count += 1;
+    throw new Error('boom');
+  };
+}
+
+function buildBreaker(
+  clock: IClock,
+  overrides: Partial<{ failureThreshold: number; windowMs: number; cooldownMs: number }> = {},
+): CircuitBreaker {
+  return new CircuitBreaker({
+    failureThreshold: overrides.failureThreshold ?? 2,
+    windowMs: overrides.windowMs ?? 1_000,
+    cooldownMs: overrides.cooldownMs ?? 5_000,
+    clock,
+  });
+}
+
+describe('CircuitBreaker option validation', () => {
+  const valid = { failureThreshold: 2, windowMs: 1_000, cooldownMs: 5_000, clock: new AdvanceableClock(BASE_MS) };
+
+  it('rejects a non-integer or zero failureThreshold', () => {
+    expect(() => new CircuitBreaker({ ...valid, failureThreshold: 0 })).toThrowError(
+      'CircuitBreaker requires failureThreshold to be an integer >= 1',
+    );
+    expect(() => new CircuitBreaker({ ...valid, failureThreshold: 1.5 })).toThrowError(
+      'CircuitBreaker requires failureThreshold to be an integer >= 1',
+    );
+  });
+
+  it('rejects a non-positive windowMs', () => {
+    expect(() => new CircuitBreaker({ ...valid, windowMs: 0 })).toThrowError(
+      'CircuitBreaker requires windowMs to be a number > 0',
+    );
+    expect(() => new CircuitBreaker({ ...valid, windowMs: -100 })).toThrowError(
+      'CircuitBreaker requires windowMs to be a number > 0',
+    );
+  });
+
+  it('rejects a non-positive cooldownMs', () => {
+    expect(() => new CircuitBreaker({ ...valid, cooldownMs: 0 })).toThrowError(
+      'CircuitBreaker requires cooldownMs to be a number > 0',
+    );
+  });
+
+  it('rejects a clock that does not provide now()', () => {
+    expect(
+      () => new CircuitBreaker({ ...valid, clock: {} as IClock }),
+    ).toThrowError('CircuitBreaker requires clock to provide now()');
+  });
+});
+
+describe('CircuitBreaker closed state', () => {
+  it('opens when failures inside the window reach the threshold and rejects further calls', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+
+    expect(breaker.state).toBe('closed');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('closed');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    await expect(breaker.execute(failingWork(calls))).rejects.toMatchObject({ code: 'CIRCUIT_OPEN' });
+    expect(calls.count).toBe(2);
+  });
+
+  it('stops counting failures once they age out of the window', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock, { failureThreshold: 3 });
+
+    await expect(breaker.execute(failingWork({ count: 0 }))).rejects.toThrow('boom');
+    clock.advanceBy(1_000); // the first failure ages out of the 1s window
+    await expect(breaker.execute(failingWork({ count: 0 }))).rejects.toThrow('boom');
+    clock.advanceBy(1_000); // the second failure ages out too
+    await expect(breaker.execute(failingWork({ count: 0 }))).rejects.toThrow('boom');
+
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('keeps counting successes within the window: a success does not clear the failure log', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock, { failureThreshold: 2 });
+
+    await expect(breaker.execute(failingWork({ count: 0 }))).rejects.toThrow('boom');
+    await breaker.execute(async () => 'ok');
+    await expect(breaker.execute(failingWork({ count: 0 }))).rejects.toThrow('boom');
+
+    expect(breaker.state).toBe('open');
+  });
+
+  it('resolves successful calls without changing the state', async () => {
+    const breaker = buildBreaker(new AdvanceableClock(BASE_MS));
+    await expect(breaker.execute(async () => 'ok')).resolves.toBe('ok');
+    expect(breaker.state).toBe('closed');
+  });
+});
+
+describe('CircuitBreaker open state and cool-down', () => {
+  async function tripOpen(breaker: CircuitBreaker, calls: { count: number }): Promise<void> {
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+  }
+
+  it('rejects calls while open without invoking work', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await tripOpen(breaker, calls);
+
+    clock.advanceBy(4_999); // still inside the 5s cool-down
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    expect(calls.count).toBe(2);
+    expect(breaker.state).toBe('open');
+  });
+
+  it('allows the half-open probe exactly when the cool-down has elapsed', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await tripOpen(breaker, calls);
+
+    clock.advanceBy(4_999);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+
+    clock.advanceBy(1); // exactly cooldownMs since opening
+    await expect(breaker.execute(async () => {
+      calls.count += 1;
+      return 'probe ok';
+    })).resolves.toBe('probe ok');
+    expect(calls.count).toBe(3);
+  });
+
+  it('closes on a half-open probe success and resets the failure log', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock, { failureThreshold: 2 });
+    const calls = { count: 0 };
+    await tripOpen(breaker, calls);
+
+    clock.advanceBy(5_000);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+
+    // One failure after closing does not re-open: the failure log was reset.
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('closed');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+  });
+
+  it('re-opens on a half-open probe failure and restarts the cool-down', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await tripOpen(breaker, calls);
+
+    clock.advanceBy(5_000);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+
+    // The cool-down restarted when the probe failed: a call right away is rejected.
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    expect(calls.count).toBe(3);
+
+    clock.advanceBy(4_999);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    clock.advanceBy(1);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('allows only one probe while a probe is in flight', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await tripOpen(breaker, calls);
+    clock.advanceBy(5_000);
+
+    let release: (() => void) | undefined;
+    const pendingProbe = breaker.execute(async () => {
+      calls.count += 1;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return 'probe ok';
+    });
+
+    // The probe is in flight: a concurrent call is rejected, not queued nor run.
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    expect(calls.count).toBe(3);
+
+    release?.();
+    await expect(pendingProbe).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+  });
+});
+
+describe('CircuitBreaker with an injectable clock', () => {
+  it('derives every transition from the injected clock, not the system clock', async () => {
+    const clockA = new AdvanceableClock(BASE_MS);
+    const clockB = new AdvanceableClock(BASE_MS);
+    const breakerA = buildBreaker(clockA);
+    const breakerB = buildBreaker(clockB);
+    const calls = { count: 0 };
+
+    await expect(breakerA.execute(failingWork(calls))).rejects.toThrow('boom');
+    await expect(breakerA.execute(failingWork(calls))).rejects.toThrow('boom');
+    await expect(breakerB.execute(failingWork(calls))).rejects.toThrow('boom');
+    await expect(breakerB.execute(failingWork(calls))).rejects.toThrow('boom');
+
+    // Only clockA advances through the cool-down: breakerA probes, breakerB stays rejected.
+    clockA.advanceBy(5_000);
+    await expect(breakerA.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breakerA.state).toBe('closed');
+
+    await expect(breakerB.execute(async () => 'probe ok')).rejects.toThrow(CircuitOpenException);
+    expect(breakerB.state).toBe('open');
+  });
+});
+
+describe('CircuitBreaker combined with RetryPolicy', () => {
+  const noSleep = async (): Promise<void> => {};
+
+  it('counts one failure per breaker call: the breaker sees the failure only after retries are exhausted', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock, { failureThreshold: 2 });
+    const retryPolicy = new RetryPolicy({
+      maxAttempts: 3,
+      baseDelayMs: 10,
+      maxDelayMs: 10,
+      jitterRatio: 0,
+      sleep: noSleep,
+      random: () => 0,
+    });
+    const attempts = { count: 0 };
+    const work = failingWork(attempts);
+    const callWithRetry = (): Promise<string> => retryPolicy.execute(work);
+
+    await expect(breaker.execute(callWithRetry)).rejects.toThrow('boom');
+    expect(attempts.count).toBe(3); // the retry policy ran all three attempts inside one breaker call
+    expect(breaker.state).toBe('closed'); // the breaker counted a single failure
+
+    await expect(breaker.execute(callWithRetry)).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+
+    // While open, the breaker rejects before the retry policy gets to run anything.
+    await expect(breaker.execute(callWithRetry)).rejects.toThrow(CircuitOpenException);
+    expect(attempts.count).toBe(6);
+  });
+
+  it('does not count a failure when the retry policy eventually succeeds', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock, { failureThreshold: 2 });
+    const retryPolicy = new RetryPolicy({
+      maxAttempts: 3,
+      baseDelayMs: 10,
+      maxDelayMs: 10,
+      jitterRatio: 0,
+      sleep: noSleep,
+      random: () => 0,
+    });
+    let attempts = 0;
+
+    const result = await breaker.execute(() =>
+      retryPolicy.execute(async () => {
+        attempts += 1;
+        if (attempts < 3) throw new Error(`attempt ${attempts} failed`);
+        return 'recovered';
+      }),
+    );
+
+    expect(result).toBe('recovered');
+    expect(attempts).toBe(3);
+    expect(breaker.state).toBe('closed');
+  });
+});
