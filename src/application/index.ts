@@ -16,6 +16,7 @@ export * from './messages/event-name-registry.js';
 export * from './messages/message-consumer.js';
 export * from './messages/message-publisher.js';
 export * from './messages/message-serializer.js';
+export * from './messages/outbox.js';
 export * from './middleware/bus-middleware.js';
 export * from './persistence/unit-of-work.js';
 export * from './queries/query.js';

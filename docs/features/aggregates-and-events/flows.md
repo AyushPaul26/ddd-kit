@@ -70,10 +70,17 @@ after storing, then clears them"). The event-construction steps are grounded in
 which requires `occurredAt` from the caller, and in the root `README.md` example that builds the
 metadata from `clock.now()`.
 
-Note the order: the aggregate is **stored first**, events published second. There is no
-transaction and no outbox in the shipped code; the outbox is planned by
+Note the order: the aggregate is **stored first**, events published second. `save` still has no
+transaction of its own, but the outbox planned by
 [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md) and
-[ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md).
+[ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md) now
+ships: integration events are appended inside a unit of work through the `IOutbox` port
+(`src/application/messages/outbox.ts`), and `InMemoryOutbox` registers each append with
+`InMemoryUnitOfWork.registerChange`
+(`src/infrastructure/messaging/in-memory-outbox.ts`), so an entry commits atomically with the work
+and is discarded when the work throws. The `OutboxRelay`
+(`src/infrastructure/messaging/outbox-relay.ts`) then publishes the pending entries under a
+`RetryPolicy`, marking each sent or ending it in the dead letter queue — delivery at least once.
 
 ## Conflict path: stale version
 

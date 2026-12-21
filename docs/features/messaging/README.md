@@ -140,8 +140,13 @@ RFC 9457 [Problem Details](../../glossary.md) body; unregistered codes answer 50
   shipped — `IBusMiddleware` on the three buses (issue #23) and the execution context above (issue #24).
   What stays planned: the user and the tenant from the auth ports of ADR-0020 (issue #43), the context from
   incoming headers (issue #44) and client correlation headers (issue #49).
-- **Cross-process delivery, retries, ordering guarantees**: the in-memory buses run in one process; those belong
+- **Cross-process delivery, ordering guarantees**: the in-memory buses run in one process; those belong
   to the adapters an application writes ([ADR-0002](../../decisions/0002-buses-are-application-ports-with-in-memory-adapters.md)).
+  Retries and reliable delivery are no longer on that list: [ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)
+  ships `RetryPolicy` (`src/infrastructure/messaging/retry-policy.ts`), the dead letter queue
+  (`src/application/messages/dead-letter-queue.ts`) and the outbox with its relay
+  (`src/application/messages/outbox.ts`, `src/infrastructure/messaging/outbox-relay.ts`), which publish
+  integration events at least once with retry and dead letter.
 
 ## See also
 
