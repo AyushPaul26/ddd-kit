@@ -34,4 +34,5 @@ export * from './repositories/in-memory-read-repository.js';
 export * from './repositories/in-memory-write-repository.js';
 export * from './repositories/storage-key.js';
 export * from './resilience/circuit-breaker.js';
+export * from './resilience/timeout.js';
 export * from './serialization/json-message-serializer.js';
