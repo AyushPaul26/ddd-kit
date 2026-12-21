@@ -9,6 +9,7 @@ sources:
   - src/domain/repositories/**
   - src/infrastructure/repositories/**
   - src/infrastructure/persistence/**
+  - src/application/persistence/**
   - src/application/events/**
   - src/application/clock/**
   - src/infrastructure/clock/**
@@ -24,9 +25,9 @@ base with identity, an [aggregate root](../../glossary.md) that extends it and r
 [domain events](../../glossary.md), the event envelope every event carries, a
 [builder](../../glossary.md) for constructing aggregates with required fields, the
 [repository ports](../../glossary.md) that store aggregates and publish their events, the
-[Clock](../../glossary.md) port that supplies event timestamps and the
+[Clock](../../glossary.md) port that supplies event timestamps, the
 [persistence mapper](../../glossary.md) contract that converts aggregates to and from the
-stored model.
+stored model and the [unit of work](../../glossary.md) a command runs in.
 
 Main use cases:
 
@@ -57,12 +58,15 @@ flowchart TB
         EB["IEventBus (port)"]
         EH["IEventHandler (port)"]
         CLK["IClock (port)"]
+        UOW["IUnitOfWork (port)"]
     end
     subgraph infrastructure["infrastructure subpath"]
         IMWR["InMemoryWriteRepository"]
         SK["storageKey"]
         IMEB["InMemoryEventBus"]
         IPM["IPersistenceMapper (contract)"]
+        IMUOW["InMemoryUnitOfWork"]
+        UOWMW["UnitOfWorkCommandBusMiddleware"]
         SC["SystemClock"]
         FC["FixedClock"]
     end
@@ -78,6 +82,8 @@ flowchart TB
     RR -.implemented by.-> IMRR["InMemoryReadRepository"]
     SC -.implements.-> CLK
     FC -.implements.-> CLK
+    IMUOW -.implements.-> UOW
+    UOWMW -->|"run(next)"| UOW
 ```
 
 | Component | Responsibility | Code |
@@ -89,6 +95,9 @@ flowchart TB
 | `IClock` | Application port that supplies the current time (`now(): Date`); domain code receives the present through it instead of reading the system clock. | `src/application/clock/clock.ts` |
 | `SystemClock` / `FixedClock` | Clock adapters: `SystemClock` reads the system time (the one place in the kit meant to read the clock); `FixedClock` is frozen at one instant for tests and returns a fresh `Date` per call. | `src/infrastructure/clock/system-clock.ts`, `src/infrastructure/clock/fixed-clock.ts` |
 | `IPersistenceMapper<TAggregate, TModel>` | Contract that converts an aggregate to and from the model persistence stores: `toPersistence` flattens the aggregate, `toDomain` reconstitutes it; the aggregate is never the stored model. | `src/infrastructure/persistence/persistence-mapper.ts` |
+| `IUnitOfWork` | Port for the transaction a command runs in: `run(work)` commits the changes registered inside the work when it succeeds and discards them when it throws. | `src/application/persistence/unit-of-work.ts` |
+| `InMemoryUnitOfWork` | In-memory unit of work for tests and prototypes: `registerChange` adds a change to the running work (a stack, so nested runs each get their own scope), commits run in registration order, a throwing work discards them; `UnitOfWorkNotActiveException` when registering outside a work. One process, nothing survives a restart. | `src/infrastructure/persistence/in-memory-unit-of-work.ts` |
+| `UnitOfWorkCommandBusMiddleware` | `IBusMiddleware` that runs each command inside the unit of work (`handle` returns `unitOfWork.run(next)`): register it at the composition root with `bus.use(...)`. | `src/infrastructure/persistence/unit-of-work-middleware.ts` |
 | `Builder<TProduct>` | Base for aggregate builders: `requiredFields()` + `validate()` (throws `FieldIsRequiredException`) + abstract `build()`. | `src/domain/builders/builder.ts` |
 | `IBuilderFactory<TBuilder>` | Stateless factory injected into handlers; `create()` returns a fresh stateful builder per execution. | `src/domain/builders/builder-factory.ts` |
 | `IWriteRepository` | Write port: `save`, `findById`, `delete`. | `src/domain/repositories/write.repository.ts` |
@@ -117,10 +126,11 @@ base that `AggregateRoot` extends (commit `28aeeee`), the complete envelope with
 `aggregateId`, `aggregateType`, `aggregateVersion` and `EVENT_NAME`, and the `IClock` port with
 `SystemClock`/`FixedClock` and the required `occurredAt` from the caller (commit `7d91a4e`).
 `IPersistenceMapper` of [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
-also ships (commit `8df920e`).
+also ships (commit `8df920e`), and so does its unit of work: `IUnitOfWork`,
+`InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25).
 
 Planned by [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md),
-**not in the code yet**: `IUnitOfWork`, `EventSourcedAggregateRoot`, an event store,
+**not in the code yet**: `EventSourcedAggregateRoot`, an event store,
 `EventSourcedRepository` and snapshots (`ISnapshotStore`). Today `InMemoryWriteRepository` uses
 its own `toSnapshot`/`fromSnapshot` options.
 
@@ -155,4 +165,4 @@ ADRs: [0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.
 [0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md) (shipped),
 [0013](../../decisions/0013-the-kit-ports-the-value-objects-of-nestjs-kit.md),
 [0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
-(`IPersistenceMapper` shipped; the rest planned)
+(`IPersistenceMapper` and the unit of work shipped; the rest planned)

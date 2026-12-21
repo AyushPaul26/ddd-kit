@@ -9,6 +9,7 @@ sources:
   - src/domain/repositories/**
   - src/infrastructure/repositories/**
   - src/infrastructure/persistence/**
+  - src/application/persistence/**
   - src/application/clock/**
 verified: 4794b3d
 status: current
@@ -172,6 +173,26 @@ aggregate into the stored shape and `toDomain` reconstitutes it
 ([ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)). The
 spec round-trips a sample aggregate through a plain model preserving `id`, `name` and `version`
 (`src/infrastructure/persistence/persistence-mapper.spec.ts`).
+
+### Unit of work (`src/application/persistence/unit-of-work.ts`, `src/infrastructure/persistence/in-memory-unit-of-work.ts`)
+
+`IUnitOfWork.run<T>(work: () => T | Promise<T>): Promise<T>` is the transaction a command runs in
+([ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)); only
+`run` is on the port, and the real "aggregate and its outbox entries in one transaction" adapter
+ships with the event store (0.4.0).
+
+`InMemoryUnitOfWork` (infrastructure) implements it for tests and prototypes: one process,
+nothing survives a restart.
+
+| Member | Type | Meaning | Written by |
+|---|---|---|---|
+| `run(work)` | `(work) => Promise<T>` | Opens a transaction scope (a stack, so nested runs each get their own scope), awaits `work`, then runs the changes registered in that scope in registration order. When `work` throws, the scope's changes are discarded (no commit runs) and the error is rethrown unchanged. A commit that itself throws propagates after the changes already committed in that scope; the remaining changes of the scope do not run. | Composition root, or `UnitOfWorkCommandBusMiddleware` around each command |
+| `registerChange(commit)` | `(commit: () => void) => void` | Adds a change to the transaction the current `run` is executing. Throws `UnitOfWorkNotActiveException` outside any running work: a silent no-op would hide a wiring bug. | Command handlers inside `run` |
+
+`UnitOfWorkCommandBusMiddleware` (infrastructure) is the `IBusMiddleware` that runs each command
+inside the unit of work: `handle(message, next)` returns `unitOfWork.run(next)`, so the handler
+runs inside the transaction and any change it registered commits or is discarded with the command.
+The buses are untouched (ADR-0014) and the middleware never calls `next` twice.
 
 ## Retention
 

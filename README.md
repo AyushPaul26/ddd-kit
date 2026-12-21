@@ -54,6 +54,7 @@ Composite value-object primitives must be declared with a `type` alias: an `inte
 | Clock | `IClock` (`now`) |
 | Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation. For `publish` the middleware receives the whole batch of events as one message, and `next` may be called at most once |
 | Execution context | `IExecutionContext`, `IHandledMessage`, the `IExecutionContextStore` port with `configureExecutionContextStore`, `runWithMessage`, `currentHandledMessage` and `currentExecutionContext`: the context of the message being handled travels without being passed by hand ([ADR-0014](docs/decisions/0014-buses-take-middleware-and-carry-an-execution-context.md)) |
+| Persistence | `IUnitOfWork` (`run(work)`): the transaction a command runs in. The changes registered inside the work commit when it succeeds and are discarded when it throws ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)) |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
@@ -79,6 +80,7 @@ In-memory adapters with no framework, for tests and prototypes. Nothing survives
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
 | Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
 | Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |
+| Unit of work | `InMemoryUnitOfWork` (in-memory transaction: `registerChange` adds a change to the running work, commits run in registration order, a throwing work discards them), `UnitOfWorkCommandBusMiddleware` (`bus.use` runs each command inside the unit of work), `UnitOfWorkNotActiveException` |
 | Clock | `SystemClock`, `FixedClock` (a frozen instant for tests) |
 
 The aggregate is never the stored model: `toPersistence` flattens the aggregate into the shape the database stores, and `toDomain` reconstitutes the aggregate from it ([ADR-0015](docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)).

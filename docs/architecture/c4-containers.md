@@ -18,8 +18,8 @@ The kit deploys nothing, so its "containers" are its five subpath exports. Each 
 flowchart TB
     subgraph kit["@jsisques/ddd-kit"]
         domain["<b>domain</b><br/>Entities, aggregates, value objects, events,<br/>criteria, repository ports"]
-        application["<b>application</b><br/>Commands, queries, handlers,<br/>bus and clock ports, ApplicationException"]
-        infrastructure["<b>infrastructure</b><br/>In-memory buses, repositories, clocks,<br/>persistence mapper, applyCriteria"]
+        application["<b>application</b><br/>Commands, queries, handlers,<br/>bus, clock and unit-of-work ports, ApplicationException"]
+        infrastructure["<b>infrastructure</b><br/>In-memory buses, repositories, clocks,<br/>persistence mapper, unit of work, applyCriteria"]
         transport["<b>transport</b><br/>Backend: Problem Details,<br/>validation, parseCriteria"]
         presentation["<b>presentation</b><br/>Frontend: ProblemDetailsError,<br/>page view model, RequestState"]
     end
@@ -49,8 +49,8 @@ flowchart TB
 | Layer | Contents | Feature docs |
 |---|---|---|
 | domain | `Entity`, `AggregateRoot` (extends `Entity`), `Builder`, `DomainEvent` with its envelope, value objects (primitive, web and file) and their exceptions, `Criteria` and its parts, `PaginatedResult`, `FilterFieldRegistry`, `IReadRepository`, `IWriteRepository`, `VersionConflictException` (`src/domain/index.ts`) | [Aggregates and events](../features/aggregates-and-events/README.md), [Value objects](../features/value-objects/README.md), [Querying](../features/querying/README.md) |
-| application | `Command`, `Query`, handler and bus ports, the `IClock` port, `ApplicationException` (`src/application/index.ts`) | [Messaging](../features/messaging/README.md), [Errors](../features/errors/README.md) |
-| infrastructure | `InMemoryCommandBus`, `InMemoryQueryBus`, `InMemoryEventBus`, bus exceptions, `SystemClock`, `FixedClock`, `IPersistenceMapper`, `applyCriteria`, `InMemoryWriteRepository`, `InMemoryReadRepository` (`src/infrastructure/index.ts`) | [Messaging](../features/messaging/README.md), [Querying](../features/querying/README.md), [Aggregates and events](../features/aggregates-and-events/README.md) |
+| application | `Command`, `Query`, handler and bus ports, the `IClock` and `IUnitOfWork` ports, `ApplicationException` (`src/application/index.ts`) | [Messaging](../features/messaging/README.md), [Errors](../features/errors/README.md) |
+| infrastructure | `InMemoryCommandBus`, `InMemoryQueryBus`, `InMemoryEventBus`, bus exceptions, `SystemClock`, `FixedClock`, `IPersistenceMapper`, `InMemoryUnitOfWork`, `UnitOfWorkCommandBusMiddleware`, `UnitOfWorkNotActiveException`, `applyCriteria`, `InMemoryWriteRepository`, `InMemoryReadRepository` (`src/infrastructure/index.ts`) | [Messaging](../features/messaging/README.md), [Querying](../features/querying/README.md), [Aggregates and events](../features/aggregates-and-events/README.md) |
 | transport | `ErrorStatusRegistry`, `InvalidRequestException`, `toProblemDetails`, Standard Schema types, `validateInput`, `parseCriteria` (`src/transport/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md) |
 | presentation | `toProblemDetailsError`, `criteriaToQueryString`, `toPageViewModel`, `RequestState` (`src/presentation/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md), [Request state](../features/request-state/README.md) |
 
