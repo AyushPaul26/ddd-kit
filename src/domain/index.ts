@@ -7,6 +7,8 @@ export * from './builders/builder-factory.js';
 export * from './entity/entity.js';
 export * from './events/domain-event.js';
 export * from './events/event-store.js';
+export * from './events/snapshot-policy.js';
+export * from './events/snapshot-store.js';
 export * from './querying/criteria/criteria.js';
 export * from './querying/filter/filter.js';
 export * from './querying/filter/filter-operator.js';

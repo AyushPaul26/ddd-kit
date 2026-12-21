@@ -210,10 +210,27 @@ assigns to each appended event (consecutive within one append batch). `InMemoryE
 (infrastructure) implements the port for tests and prototypes: one process, nothing survives a
 restart.
 
+### Snapshots (`src/domain/events/snapshot-store.ts`, `src/infrastructure/persistence/in-memory-snapshot-store.ts`)
+
+`ISnapshotStore` keeps the latest snapshot of each event-sourced stream
+([ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
+
+| Member | Meaning |
+|---|---|
+| `load(stream)` | The latest snapshot of the stream, or `null` when it has none. |
+| `save(snapshot)` | Stores the snapshot, replacing the previous one of the stream. |
+
+`ISnapshot` pairs the serialized `state` (opaque to the domain: the repository's snapshot
+options own how it is serialized and restored) with the `version` it represents and `takenAt`;
+replay resumes at `version + 1` because `read` is inclusive. `ISnapshotPolicy.shouldSnapshot(eventsSinceLastSnapshot)`
+decides when the repository takes one after a successful append;
+`EveryNEventsSnapshotPolicy(n)` takes it every `n` events. `InMemorySnapshotStore` (infrastructure)
+implements the port for tests and prototypes: one process, nothing survives a restart.
+
 ## Retention
 
-`InMemoryWriteRepository` and `InMemoryEventStore` keep everything in one process and lose it on
-restart (`delete` removes one id). No other retention rule exists in the kit.
+`InMemoryWriteRepository`, `InMemoryEventStore` and `InMemorySnapshotStore` keep everything in one
+process and lose it on restart (`delete` removes one id). No other retention rule exists in the kit.
 
 ## Open questions
 

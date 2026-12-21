@@ -46,6 +46,9 @@ Main use cases:
 - Persist event-sourced aggregates through `IEventStore.append(stream, events, expectedVersion)`
   (optimistic concurrency: a mismatch throws `VersionConflictException`), replay a stream with
   `read(stream, fromVersion)` to rehydrate, and feed projections with `readAll(fromPosition)`.
+- Persist event-sourced aggregates through `EventSourcedRepository`, configured with an
+  `ISnapshotStore` and an `ISnapshotPolicy` to load from the latest snapshot and replay only the
+  events after it (ADR-0015).
 
 ## Components (C4 level 3)
 
@@ -62,6 +65,7 @@ flowchart TB
         RR["IReadRepository (port)"]
         VCE["VersionConflictException"]
         ES["IEventStore (port)"]
+        SNAP["ISnapshotStore / ISnapshotPolicy (ports)"]
     end
     subgraph application["application subpath"]
         EB["IEventBus (port)"]
@@ -77,6 +81,8 @@ flowchart TB
         IMUOW["InMemoryUnitOfWork"]
         UOWMW["UnitOfWorkCommandBusMiddleware"]
         IMES["InMemoryEventStore"]
+        IMS["InMemorySnapshotStore"]
+        ENESP["EveryNEventsSnapshotPolicy"]
         SC["SystemClock"]
         FC["FixedClock"]
     end
@@ -97,13 +103,15 @@ flowchart TB
     UOWMW -->|"run(next)"| UOW
     IMES -.implements.-> ES
     IMES -->|"version mismatch"| VCE
+    IMS -.implements.-> SNAP
+    ENESP -.implements.-> SNAP
 ```
 
 | Component | Responsibility | Code |
 |---|---|---|
 | `Entity<TId>` | Base for every entity: holds the id and null-safe `equals` (same class and equal id); two entities with the same id are the same entity whatever their other state. | `src/domain/entity/entity.ts` |
 | `AggregateRoot<TId>` | Base for every aggregate; extends `Entity` (identity and equality come from it) and adds the optimistic-locking `version` (starts at 0) and the private event buffer with `record`, `peekDomainEvents`, `clearDomainEvents`. | `src/domain/aggregate-root/aggregate-root.ts` |
-| `EventSourcedAggregateRoot<TId>` | Base for event-sourced aggregates: extends `AggregateRoot`; `apply(event)` changes the state (via the subclass `handleChange`) and records the event together, and `rehydrate(events)` replays a stored history to rebuild the state and the version (the last event's `aggregateVersion`) without recording anything. | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
+| `EventSourcedAggregateRoot<TId>` | Base for event-sourced aggregates: extends `AggregateRoot`; `apply(event)` changes the state (via the subclass `handleChange`) and records the event together, `rehydrate(events)` replays a stored history to rebuild the state and the version (the last event's `aggregateVersion`) without recording anything, and `restoreVersion(version)` restores the version from a snapshot. | `src/domain/aggregate-root/event-sourced-aggregate-root.ts` |
 | `DomainEvent` | Base for every domain event: the envelope (`eventId`, `schemaVersion`, `correlationId`, `causationId`, `aggregateId`, `aggregateType`, `aggregateVersion`, `occurredAt`) plus the subclass payload. Each subclass declares its stable name as `static readonly EVENT_NAME`; serialization and routing use it, never the class name. Constructor is protected and requires the full metadata. | `src/domain/events/domain-event.ts` |
 | `generateEventMetadata` | Builds a fresh envelope from a required `IEventMetadataInput`: the caller supplies `occurredAt` and the aggregate identity; `eventId` (UUID v7 via `generateUuidV7`) and `correlationId` are generated unless overridden. It never reads the clock. | `src/domain/events/domain-event.ts` |
 | `IClock` | Application port that supplies the current time (`now(): Date`); domain code receives the present through it instead of reading the system clock. | `src/application/clock/clock.ts` |
@@ -114,6 +122,9 @@ flowchart TB
 | `UnitOfWorkCommandBusMiddleware` | `IBusMiddleware` that runs each command inside the unit of work (`handle` returns `unitOfWork.run(next)`): register it at the composition root with `bus.use(...)`. | `src/infrastructure/persistence/unit-of-work-middleware.ts` |
 | `IEventStore` / `IStoredEvent` | Event store port: `append(stream, events, expectedVersion)` stores a batch only when the stream is at `expectedVersion` (0 for a never-written stream) and throws `VersionConflictException` otherwise; `read(stream, fromVersion)` returns the stream events with `aggregateVersion >= fromVersion`; `readAll(fromPosition)` returns every stored event with `position >= fromPosition` in one global order. `IStoredEvent` pairs each event with its monotonic position. | `src/domain/events/event-store.ts` |
 | `InMemoryEventStore` | In-memory event store for tests and prototypes: per-stream append order, version check before storing anything, consecutive positions per appended event, one process, nothing survives a restart. | `src/infrastructure/persistence/in-memory-event-store.ts` |
+| `ISnapshotStore` / `ISnapshot` | Snapshot store port: `load(stream)` returns the latest snapshot of the stream (or `null`), `save(snapshot)` replaces it; `ISnapshot` pairs the serialized `state` (opaque to the domain) with the `version` it represents and `takenAt`. Snapshots only skip replay: the event store stays the source of truth. | `src/domain/events/snapshot-store.ts` |
+| `ISnapshotPolicy` / `EveryNEventsSnapshotPolicy` | Snapshot policy port: `shouldSnapshot(eventsSinceLastSnapshot)` decides when the repository takes a snapshot after a successful append; `EveryNEventsSnapshotPolicy(n)` takes one every `n` events (`n` an integer >= 1). | `src/domain/events/snapshot-policy.ts`, `src/infrastructure/persistence/every-n-events-snapshot-policy.ts` |
+| `InMemorySnapshotStore` | In-memory snapshot store for tests and prototypes: one snapshot per stream (`save` replaces), one process, nothing survives a restart. | `src/infrastructure/persistence/in-memory-snapshot-store.ts` |
 | `Builder<TProduct>` | Base for aggregate builders: `requiredFields()` + `validate()` (throws `FieldIsRequiredException`) + abstract `build()`. | `src/domain/builders/builder.ts` |
 | `IBuilderFactory<TBuilder>` | Stateless factory injected into handlers; `create()` returns a fresh stateful builder per execution. | `src/domain/builders/builder-factory.ts` |
 | `IWriteRepository` | Write port: `save`, `findById`, `delete`. | `src/domain/repositories/write.repository.ts` |
@@ -145,12 +156,12 @@ base that `AggregateRoot` extends (commit `28aeeee`), the complete envelope with
 also ships (commit `8df920e`), and so does its unit of work: `IUnitOfWork`,
 `InMemoryUnitOfWork` and `UnitOfWorkCommandBusMiddleware` (issue #25), its event-sourced
 aggregate: `EventSourcedAggregateRoot` (issue #26), and its event store: `IEventStore`,
-`IStoredEvent` and `InMemoryEventStore` (issue #27), and its event-sourced repository:
-`EventSourcedRepository` over `IEventStore` (issue #28).
+`IStoredEvent` and `InMemoryEventStore` (issue #27), its event-sourced repository:
+`EventSourcedRepository` over `IEventStore` (issue #28), and its snapshots: `ISnapshotStore`,
+`ISnapshotPolicy` and their in-memory implementations (issue #29).
 
-Planned by [ADR-0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md),
-**not in the code yet**: snapshots (`ISnapshotStore`).
-Today `InMemoryWriteRepository` uses its own `toSnapshot`/`fromSnapshot` options.
+Today `InMemoryWriteRepository` uses its own `toSnapshot`/`fromSnapshot` options, separate from
+the event-sourced snapshots above.
 
 ## Findings
 
@@ -183,5 +194,5 @@ ADRs: [0004](../../decisions/0004-in-memory-repositories-and-criteria-evaluator.
 [0012](../../decisions/0012-entities-event-envelope-and-an-injected-clock.md) (shipped),
 [0013](../../decisions/0013-the-kit-ports-the-value-objects-of-nestjs-kit.md),
 [0015](../../decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)
-(`IPersistenceMapper`, the unit of work, `EventSourcedAggregateRoot`, the event store and
-`EventSourcedRepository` shipped; snapshots planned)
+(`IPersistenceMapper`, the unit of work, `EventSourcedAggregateRoot`, the event store,
+`EventSourcedRepository` and snapshots shipped)

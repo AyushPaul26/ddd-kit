@@ -38,4 +38,14 @@ export abstract class EventSourcedAggregateRoot<TId extends ValueObject<unknown,
       this.setVersion(last.aggregateVersion);
     }
   }
+
+  /**
+   * Restores the version from a snapshot, the step between restoring the state and replaying the
+   * events after it: `rehydrate` overwrites the version when later events exist, and with none the
+   * aggregate keeps the snapshot's version. The event-sourced repository uses it when it loads from
+   * the latest snapshot ([ADR-0015](../../../../docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)).
+   */
+  restoreVersion(version: number): void {
+    this.setVersion(version);
+  }
 }
