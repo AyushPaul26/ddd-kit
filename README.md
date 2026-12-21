@@ -52,6 +52,7 @@ Composite value-object primitives must be declared with a `type` alias: an `inte
 | Queries | `Query<TResult>`, `QueryResult`, `IQueryHandler`, `IQueryBus` (`ask`) |
 | Events | `IEventHandler`, `IEventBus` (`publish`) |
 | Clock | `IClock` (`now`) |
+| Middleware | `IBusMiddleware` (`handle`), a cross-cutting concern that wraps every bus operation. For `publish` the middleware receives the whole batch of events as one message, and `next` may be called at most once |
 | Exceptions | `ApplicationException`, with the same `static readonly CODE` pattern as `DomainException` |
 
 A command or query declares what its handler returns, so the bus returns that type. Handlers return their value and fail by throwing ([ADR-0003](docs/decisions/0003-handlers-fail-with-typed-exceptions.md)).
@@ -72,7 +73,7 @@ In-memory adapters with no framework, for tests and prototypes. Nothing survives
 
 | Area | Exports |
 | --- | --- |
-| Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException` |
+| Buses | `InMemoryCommandBus`, `InMemoryQueryBus` (`register`), `InMemoryEventBus` (`subscribe`), `HandlerNotFoundException`, `HandlerAlreadyRegisteredException`; each bus runs its registered middlewares in registration order (`use`) |
 | Querying | `applyCriteria`: filters, sorts and paginates an array as a database would |
 | Repositories | `InMemoryWriteRepository` (optimistic locking by `version`, publishes the recorded events after storing), `InMemoryReadRepository` (`put`, `remove`, `findByCriteria`) |
 | Persistence | `IPersistenceMapper` (`toDomain`, `toPersistence`), maps an aggregate to and from the model that persistence stores |
