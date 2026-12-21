@@ -144,9 +144,13 @@ RFC 9457 [Problem Details](../../glossary.md) body; unregistered codes answer 50
   to the adapters an application writes ([ADR-0002](../../decisions/0002-buses-are-application-ports-with-in-memory-adapters.md)).
   Retries and reliable delivery are no longer on that list: [ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)
   ships `RetryPolicy` (`src/infrastructure/messaging/retry-policy.ts`), the dead letter queue
-  (`src/application/messages/dead-letter-queue.ts`) and the outbox with its relay
+  (`src/application/messages/dead-letter-queue.ts`), the outbox with its relay
   (`src/application/messages/outbox.ts`, `src/infrastructure/messaging/outbox-relay.ts`), which publish
-  integration events at least once with retry and dead letter.
+  integration events at least once with retry and dead letter, and the inbox with its duplicate-dropping
+  event-bus middleware (`src/application/messages/inbox.ts`,
+  `src/infrastructure/messaging/in-memory-inbox.ts`,
+  `src/infrastructure/messaging/duplicate-drop-middleware.ts`), which removes the duplicates that
+  at-least-once delivery brings (issue #36).
 
 ## See also
 

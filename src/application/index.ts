@@ -13,6 +13,7 @@ export * from './execution-context/execution-context.js';
 export * from './execution-context/execution-context-store.js';
 export * from './messages/dead-letter-queue.js';
 export * from './messages/event-name-registry.js';
+export * from './messages/inbox.js';
 export * from './messages/message-consumer.js';
 export * from './messages/message-publisher.js';
 export * from './messages/message-serializer.js';
