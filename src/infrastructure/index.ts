@@ -6,6 +6,7 @@ export * from './buses/in-memory-command-bus.js';
 export * from './buses/in-memory-event-bus.js';
 export * from './buses/in-memory-query-bus.js';
 export * from './buses/message-type.js';
+export * from './cache/in-memory-cache.js';
 export * from './clock/fixed-clock.js';
 export * from './clock/system-clock.js';
 export * from './execution-context/async-local-storage-execution-context-store.js';
