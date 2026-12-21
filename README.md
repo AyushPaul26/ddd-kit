@@ -121,6 +121,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
 | Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
+| Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and drops a repeated key through the inbox |
 
 Each bounded context registers the HTTP status of its own exception codes; the kit's are already registered and anything unregistered answers 500 ([ADR-0006](docs/decisions/0006-http-status-comes-from-a-per-context-registry.md)).
 

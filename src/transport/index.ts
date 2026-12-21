@@ -6,3 +6,4 @@ export * from './errors/problem-details.js';
 export * from './validation/standard-schema.js';
 export * from './validation/validate-input.js';
 export * from './querying/parse-criteria.js';
+export * from './idempotency/idempotent-dispatch.js';
