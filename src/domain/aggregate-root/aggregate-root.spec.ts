@@ -88,6 +88,18 @@ describe('AggregateRoot', () => {
     expect(aggregate.peekDomainEvents()).toEqual([]);
   });
 
+  it('removes only the oldest events when clearDomainEvents receives a count', () => {
+    const aggregate = new SampleAggregate(new UuidValueObject(ID_A));
+    const [first, second] = [new SampleEvent(), new SampleEvent()];
+    aggregate.doSomething(first);
+    aggregate.doSomething(second);
+
+    aggregate.clearDomainEvents(1);
+
+    expect(aggregate.peekDomainEvents()).toEqual([second]);
+    expect(aggregate.peekDomainEvents()[0]).toBe(second);
+  });
+
   it('exposes its id', () => {
     const id = new UuidValueObject(ID_A);
 

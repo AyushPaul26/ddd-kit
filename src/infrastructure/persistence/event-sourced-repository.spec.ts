@@ -95,7 +95,7 @@ describe('EventSourcedRepository', () => {
 
     await repository.save(counter);
 
-    expect(eventStore.read(storageKey(new UuidValueObject(ID_A)), 0)).toHaveLength(1);
+    expect(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0)).toHaveLength(1);
     expect((await repository.findById(new UuidValueObject(ID_A)))?.value).toBe(1);
   });
 
@@ -108,8 +108,8 @@ describe('EventSourcedRepository', () => {
 
     await repository.save(counter);
 
-    expect(values(eventStore.read(stream, 0))).toEqual([1, 2]);
-    expect(eventStore.readAll(0).map((stored) => stored.position)).toEqual([1, 2]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1, 2]);
+    expect((await eventStore.readAll(0)).map((stored) => stored.position)).toEqual([1, 2]);
     expect(counter.peekDomainEvents()).toEqual([]);
 
     const reloaded = await repository.findById(new UuidValueObject(ID_A));
@@ -117,8 +117,8 @@ describe('EventSourcedRepository', () => {
 
     await repository.save(reloaded as Counter);
 
-    expect(values(eventStore.read(stream, 0))).toEqual([1, 2, 4]);
-    expect(eventStore.readAll(0).map((stored) => stored.position)).toEqual([1, 2, 3]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1, 2, 4]);
+    expect((await eventStore.readAll(0)).map((stored) => stored.position)).toEqual([1, 2, 3]);
     expect(reloaded?.peekDomainEvents()).toEqual([]);
     expect(reloaded?.version).toBe(3);
   });
@@ -139,9 +139,41 @@ describe('EventSourcedRepository', () => {
 
     await expect(conflict).rejects.toBeInstanceOf(VersionConflictException);
     await expect(conflict).rejects.toMatchObject({ code: VersionConflictException.CODE, expectedVersion: 1, actualVersion: 2 });
-    expect(values(eventStore.read(stream, 0))).toEqual([1, 2]);
-    expect(eventStore.readAll(0)).toHaveLength(2);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1, 2]);
+    expect(await eventStore.readAll(0)).toHaveLength(2);
     expect(second?.peekDomainEvents()).toHaveLength(1);
+  });
+
+  it('rejects the save and keeps the recorded events when an asynchronous append fails after it started', async () => {
+    const { repository, eventStore } = setup();
+    const failure = new Error('connection lost');
+    eventStore.append = async () => {
+      await Promise.resolve();
+      throw failure;
+    };
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).rejects.toBe(failure);
+
+    expect(values(counter.peekDomainEvents())).toEqual([1]);
+  });
+
+  it('keeps an event recorded while the append is pending, so the next save stores it', async () => {
+    const { repository, eventStore } = setup();
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    const pending = repository.save(counter);
+    counter.incrementBy(2);
+    await pending;
+
+    expect(values(counter.peekDomainEvents())).toEqual([2]);
+
+    await repository.save(counter);
+
+    expect(values(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1, 2]);
+    expect(counter.peekDomainEvents()).toEqual([]);
   });
 });
 
@@ -193,7 +225,7 @@ describe('EventSourcedRepository with snapshots', () => {
     expect(found?.value).toBe(15);
     expect(found?.version).toBe(5);
     expect(found?.peekDomainEvents()).toEqual([]);
-    expect(snapshotStore.load(stream)?.version).toBe(3);
+    expect((await snapshotStore.load(stream))?.version).toBe(3);
   });
 
   it('keeps the snapshot version when no event follows it, so the next save expects the right version', async () => {
@@ -211,7 +243,7 @@ describe('EventSourcedRepository with snapshots', () => {
     found?.incrementBy(3);
     await repository.save(found as Counter);
 
-    expect(values(eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1, 2, 3]);
+    expect(values(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1, 2, 3]);
   });
 
   it('takes no snapshot before the policy threshold', async () => {
@@ -222,7 +254,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await repository.save(counter);
 
-    expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toBeNull();
+    expect(await snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toBeNull();
   });
 
   it('stores the snapshot with the stream key, the aggregate version, the serialized state and a takenAt', async () => {
@@ -232,12 +264,12 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await repository.save(counter);
 
-    expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toMatchObject({
+    expect(await snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toMatchObject({
       stream: storageKey(new UuidValueObject(ID_A)),
       version: 1,
       state: { value: 2 },
     });
-    expect(snapshotStore.load(storageKey(new UuidValueObject(ID_A)))?.takenAt).toBeInstanceOf(Date);
+    expect((await snapshotStore.load(storageKey(new UuidValueObject(ID_A))))?.takenAt).toBeInstanceOf(Date);
   });
 
   it('resolves the save and keeps the events appended when the serialize step of the snapshot throws', async () => {
@@ -252,16 +284,16 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await expect(repository.save(counter)).resolves.toBeUndefined();
 
-    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1]);
     expect(counter.peekDomainEvents()).toEqual([]);
-    expect(snapshotStore.load(stream)).toBeNull();
+    expect(await snapshotStore.load(stream)).toBeNull();
   });
 
   it('resolves the save and keeps the events appended when the snapshot store load throws', async () => {
     const inner = new InMemorySnapshotStore();
     const { repository, eventStore } = setupWithSnapshots(1, {
       store: {
-        load: () => {
+        load: async () => {
           throw new Error('snapshot store unavailable');
         },
         save: (snapshot) => inner.save(snapshot),
@@ -273,7 +305,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await expect(repository.save(counter)).resolves.toBeUndefined();
 
-    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1]);
     expect(counter.peekDomainEvents()).toEqual([]);
   });
 
@@ -282,7 +314,7 @@ describe('EventSourcedRepository with snapshots', () => {
     const { repository, eventStore } = setupWithSnapshots(1, {
       store: {
         load: (stream) => inner.load(stream),
-        save: () => {
+        save: async () => {
           throw new Error('snapshot store unavailable');
         },
       },
@@ -293,9 +325,50 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await expect(repository.save(counter)).resolves.toBeUndefined();
 
-    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1]);
     expect(counter.peekDomainEvents()).toEqual([]);
-    expect(inner.load(stream)).toBeNull();
+    expect(await inner.load(stream)).toBeNull();
+  });
+
+  it('reports a snapshot save that rejects asynchronously to onSnapshotError and still resolves the save', async () => {
+    const failure = new Error('snapshot store unavailable');
+    const reported: unknown[] = [];
+    const { repository, eventStore } = setupWithSnapshots(1, {
+      store: {
+        load: async () => null,
+        save: async () => {
+          await Promise.resolve();
+          throw failure;
+        },
+      },
+      onSnapshotError: (error) => {
+        reported.push(error);
+      },
+    });
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    await expect(repository.save(counter)).resolves.toBeUndefined();
+
+    expect(reported).toEqual([failure]);
+    expect(values(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1]);
+  });
+
+  it('takes no snapshot of a state with events that are not stored yet', async () => {
+    const { repository, snapshotStore } = setupWithSnapshots(1);
+    const stream = storageKey(new UuidValueObject(ID_A));
+    const counter = new Counter(new UuidValueObject(ID_A));
+    counter.incrementBy(1);
+
+    const pending = repository.save(counter);
+    counter.incrementBy(2);
+    await pending;
+
+    expect(await snapshotStore.load(stream)).toBeNull();
+
+    await repository.save(counter);
+
+    expect(await snapshotStore.load(stream)).toMatchObject({ version: 2, state: { value: 3 } });
   });
 
   it('reports the swallowed snapshot failure to onSnapshotError while the save still resolves and the events stay appended', async () => {
@@ -317,9 +390,9 @@ describe('EventSourcedRepository with snapshots', () => {
     expect(reported).toHaveLength(1);
     expect(reported[0]).toBeInstanceOf(Error);
     expect((reported[0] as Error).message).toBe('cannot serialize');
-    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1]);
     expect(counter.peekDomainEvents()).toEqual([]);
-    expect(snapshotStore.load(stream)).toBeNull();
+    expect(await snapshotStore.load(stream)).toBeNull();
   });
 
   it('resolves the save even when onSnapshotError itself throws', async () => {
@@ -337,7 +410,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await expect(repository.save(counter)).resolves.toBeUndefined();
 
-    expect(values(eventStore.read(stream, 0))).toEqual([1]);
+    expect(values(await eventStore.read(stream, 0))).toEqual([1]);
     expect(counter.peekDomainEvents()).toEqual([]);
   });
 
@@ -365,7 +438,7 @@ describe('EventSourcedRepository with snapshots', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(unhandled).toHaveLength(0);
-      expect(values(eventStore.read(stream, 0))).toEqual([1]);
+      expect(values(await eventStore.read(stream, 0))).toEqual([1]);
       expect(counter.peekDomainEvents()).toEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandledRejection);
@@ -403,7 +476,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await repository.save(counter);
 
-    expect(snapshotStore.load(stream)?.takenAt?.toISOString()).toBe('2026-03-01T12:00:00.000Z');
+    expect((await snapshotStore.load(stream))?.takenAt?.toISOString()).toBe('2026-03-01T12:00:00.000Z');
   });
 
   it('leaves the stored snapshot unchanged when the save is rejected by a version conflict', async () => {
@@ -421,7 +494,7 @@ describe('EventSourcedRepository with snapshots', () => {
     const conflict = repository.save(second as Counter);
 
     await expect(conflict).rejects.toBeInstanceOf(VersionConflictException);
-    expect(snapshotStore.load(stream)?.version).toBe(2);
+    expect((await snapshotStore.load(stream))?.version).toBe(2);
     expect(second?.peekDomainEvents()).toHaveLength(1);
   });
 });

@@ -34,22 +34,22 @@ function values(events: readonly DomainEvent[]): number[] {
 }
 
 describe('InMemoryEventStore', () => {
-  it('appends the first batch to an empty stream at expected version 0, stored in order at consecutive positions', () => {
+  it('appends the first batch to an empty stream at expected version 0, stored in order at consecutive positions', async () => {
     const store = new InMemoryEventStore();
 
-    store.append(STREAM, [event(1, 1), event(2, 2)], 0);
+    await store.append(STREAM, [event(1, 1), event(2, 2)], 0);
 
-    expect(values(store.read(STREAM, 0))).toEqual([1, 2]);
-    expect(store.readAll(0).map((stored) => stored.position)).toEqual([1, 2]);
+    expect(values(await store.read(STREAM, 0))).toEqual([1, 2]);
+    expect((await store.readAll(0)).map((stored) => stored.position)).toEqual([1, 2]);
   });
 
-  it('throws VersionConflictException when expectedVersion does not match the stored version, and the rejected append leaves the stream unchanged', () => {
+  it('throws VersionConflictException when expectedVersion does not match the stored version, and the rejected append leaves the stream unchanged', async () => {
     const store = new InMemoryEventStore();
-    store.append(STREAM, [event(1, 1)], 0);
+    await store.append(STREAM, [event(1, 1)], 0);
 
     let thrown: unknown;
     try {
-      store.append(STREAM, [event(2, 2)], 0);
+      await store.append(STREAM, [event(2, 2)], 0);
     } catch (error) {
       thrown = error;
     }
@@ -60,55 +60,55 @@ describe('InMemoryEventStore', () => {
       expectedVersion: 0,
       actualVersion: 1,
     });
-    expect(values(store.read(STREAM, 0))).toEqual([1]);
-    expect(store.readAll(0)).toHaveLength(1);
+    expect(values(await store.read(STREAM, 0))).toEqual([1]);
+    expect(await store.readAll(0)).toHaveLength(1);
   });
 
-  it('appends the next batch when expectedVersion matches the stored version, stored after the previous ones', () => {
+  it('appends the next batch when expectedVersion matches the stored version, stored after the previous ones', async () => {
     const store = new InMemoryEventStore();
-    store.append(STREAM, [event(1, 1)], 0);
+    await store.append(STREAM, [event(1, 1)], 0);
 
-    store.append(STREAM, [event(2, 2), event(3, 3)], 1);
+    await store.append(STREAM, [event(2, 2), event(3, 3)], 1);
 
-    expect(values(store.read(STREAM, 0))).toEqual([1, 2, 3]);
-    expect(store.readAll(0).map((stored) => stored.position)).toEqual([1, 2, 3]);
+    expect(values(await store.read(STREAM, 0))).toEqual([1, 2, 3]);
+    expect((await store.readAll(0)).map((stored) => stored.position)).toEqual([1, 2, 3]);
   });
 
-  it('reads only the events at or after fromVersion, in stream order', () => {
+  it('reads only the events at or after fromVersion, in stream order', async () => {
     const store = new InMemoryEventStore();
-    store.append(STREAM, [event(1, 1), event(2, 2), event(3, 3)], 0);
+    await store.append(STREAM, [event(1, 1), event(2, 2), event(3, 3)], 0);
 
-    expect(values(store.read(STREAM, 2))).toEqual([2, 3]);
-    expect(values(store.read(STREAM, 3))).toEqual([3]);
-    expect(values(store.read(STREAM, 4))).toEqual([]);
+    expect(values(await store.read(STREAM, 2))).toEqual([2, 3]);
+    expect(values(await store.read(STREAM, 3))).toEqual([3]);
+    expect(values(await store.read(STREAM, 4))).toEqual([]);
   });
 
-  it('reads an unknown stream as empty', () => {
+  it('reads an unknown stream as empty', async () => {
     const store = new InMemoryEventStore();
 
-    expect(store.read('unknown', 0)).toEqual([]);
+    expect(await store.read('unknown', 0)).toEqual([]);
   });
 
-  it('readAll returns the events of every stream in one global order, interleaved by append batch', () => {
+  it('readAll returns the events of every stream in one global order, interleaved by append batch', async () => {
     const store = new InMemoryEventStore();
-    store.append('orders-1', [event(1, 1)], 0);
-    store.append('orders-2', [event(1, 2)], 0);
-    store.append('orders-1', [event(2, 3)], 1);
+    await store.append('orders-1', [event(1, 1)], 0);
+    await store.append('orders-2', [event(1, 2)], 0);
+    await store.append('orders-1', [event(2, 3)], 1);
 
-    const all = store.readAll(0);
+    const all = await store.readAll(0);
     expect(all.map((stored) => (stored.event as TestEvent).value)).toEqual([1, 2, 3]);
     expect(all.map((stored) => stored.position)).toEqual([1, 2, 3]);
   });
 
-  it('readAll skips the stored events before fromPosition', () => {
+  it('readAll skips the stored events before fromPosition', async () => {
     const store = new InMemoryEventStore();
-    store.append('orders-1', [event(1, 1)], 0);
-    store.append('orders-2', [event(1, 2)], 0);
-    store.append('orders-1', [event(2, 3)], 1);
+    await store.append('orders-1', [event(1, 1)], 0);
+    await store.append('orders-2', [event(1, 2)], 0);
+    await store.append('orders-1', [event(2, 3)], 1);
 
-    const from = store.readAll(2);
+    const from = await store.readAll(2);
     expect(from.map((stored) => (stored.event as TestEvent).value)).toEqual([2, 3]);
     expect(from.map((stored) => stored.position)).toEqual([2, 3]);
-    expect(store.readAll(4)).toEqual([]);
+    expect(await store.readAll(4)).toEqual([]);
   });
 });

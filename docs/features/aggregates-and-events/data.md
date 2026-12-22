@@ -57,7 +57,7 @@ classDiagram
 |---|---|---|---|
 | `id` | Identity | A value object | Constructor |
 | `version` | Concurrency token | Starts at 0 | Constructor. `apply`, `rehydrate` and `restoreVersion` on event-sourced aggregates. `InMemoryWriteRepository.save` raises the stored version, not the instance's, so reload before saving again |
-| `events` (private) | Recorded, not yet handed over | | `record`. Emptied by `clearDomainEvents`, which the repositories call after a successful save |
+| `events` (private) | Recorded, not yet handed over | | `record`. Emptied by `clearDomainEvents`, which the repositories call after a successful save. `clearDomainEvents(count)` removes only the oldest `count` |
 
 ### Event envelope (`src/domain/events/domain-event.ts`)
 

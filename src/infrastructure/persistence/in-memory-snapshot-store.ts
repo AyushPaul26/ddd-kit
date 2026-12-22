@@ -8,11 +8,11 @@ import type { ISnapshot, ISnapshotStore } from '../../domain/events/snapshot-sto
 export class InMemorySnapshotStore implements ISnapshotStore {
   private readonly snapshots = new Map<string, ISnapshot>();
 
-  load(stream: string): ISnapshot | null {
+  async load(stream: string): Promise<ISnapshot | null> {
     return this.snapshots.get(stream) ?? null;
   }
 
-  save(snapshot: ISnapshot): void {
+  async save(snapshot: ISnapshot): Promise<void> {
     this.snapshots.set(snapshot.stream, snapshot);
   }
 }

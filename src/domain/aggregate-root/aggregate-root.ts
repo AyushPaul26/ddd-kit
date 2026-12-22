@@ -36,7 +36,11 @@ export abstract class AggregateRoot<TId extends ValueObject<unknown, unknown>> e
     return [...this.events];
   }
 
-  clearDomainEvents(): void {
-    this.events = [];
+  /**
+   * Empties the buffer, or removes only its `count` oldest events. A repository that stores the events
+   * asynchronously passes how many it stored, so an event recorded in the meantime stays.
+   */
+  clearDomainEvents(count = this.events.length): void {
+    this.events = this.events.slice(count);
   }
 }

@@ -25,4 +25,5 @@ The owner keeps the aggregate apart from what the database stores (2026-12-14): 
 
 - An aggregate chooses its model: state-stored with `AggregateRoot` and a mapper, or event-sourced with `EventSourcedAggregateRoot`.
 - `readAll` feeds the projections of [ADR-0019](0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md).
+- Every method of `IEventStore` and `ISnapshotStore` returns a `Promise`, so applications can back them with a real database, and the repository awaits them (decided in issue [#168](https://github.com/JSisques/ddd-kit/issues/168)).
 - The mapper ships in `0.3.0`; the rest ships in `0.4.0`.

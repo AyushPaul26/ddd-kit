@@ -140,8 +140,8 @@ the projection contract ships and sagas do not.
 - Who clears the event buffer of an aggregate whose save succeeded but whose `publish` threw?
   `TBD (owner: Javier Plaza Sisqués)`
 - Which layer owns retry after a version conflict? `TBD (owner: Javier Plaza Sisqués)`
-- `IEventStore`, `ISnapshotStore` and `IProjection` are synchronous. How should an adapter over a database
-  implement them? `TBD (owner: Javier Plaza Sisqués)`
+- `IProjection` is synchronous. How should a read model over a database implement it?
+  `TBD (owner: Javier Plaza Sisqués)`
 - The stream key is the id alone, without the aggregate type. Must ids be unique across types that share an
   event store? `TBD (owner: Javier Plaza Sisqués)`
 
