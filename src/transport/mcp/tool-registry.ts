@@ -14,7 +14,7 @@ export interface IMcpTool<TResult = unknown> {
   readonly description: string;
   /** Builds the command or query from the serialized MCP tool input. */
   readonly createMessage: (input: unknown) => Command<TResult> | Query<TResult>;
-  /** Wire format of the result; defaults to JSON, like `JsonMessageSerializer`. */
+  /** Wire format of the result; defaults to JSON, like `JsonMessageSerializer`. A result with no value is sent as `null`. */
   readonly serializeResult?: (result: TResult) => string;
 }
 
@@ -37,7 +37,8 @@ interface IRegisteredTool {
  * Registry of MCP tools that dispatch commands and queries through the application buses:
  * each tool builds its command or query from the serialized MCP tool input, `dispatch` routes it
  * through the matching bus and returns the result serialized by the tool (JSON by default, the
- * wire format the kit already uses). `registerMcpTools` puts these tools on an MCP server.
+ * wire format the kit already uses; a result with no value is sent as `null`). `registerMcpTools`
+ * puts these tools on an MCP server.
  */
 export class McpToolRegistry {
   private readonly tools = new Map<string, IRegisteredTool>();
@@ -64,7 +65,12 @@ export class McpToolRegistry {
       createMessage: (input: unknown) => tool.createMessage(input),
       serializeResult:
         serializeResult === undefined
-          ? (result: unknown) => JSON.stringify(result)
+          ? // A void command resolves to `undefined`, which has no JSON representation:
+            // `JSON.stringify` returns `undefined` there though TypeScript types it `string`.
+            (result: unknown) => {
+              const serialized: string | undefined = JSON.stringify(result);
+              return serialized ?? 'null';
+            }
           : // The registry only ever calls this with a result this same tool produced, so the
             // tool's own serializer type is the true one; `TResult` is known at registration.
             (result: unknown) => serializeResult(result as TResult),

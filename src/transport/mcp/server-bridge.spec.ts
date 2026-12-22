@@ -93,6 +93,24 @@ describe('registerMcpTools', () => {
     expect(commandBus.dispatched[0]).toMatchObject({ sku: 'book' });
   });
 
+  it('answers a void command with null text content and dispatches it exactly once', async () => {
+    class DoNothing extends Command {}
+    const commandBus = new StubCommandBus();
+    const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+    registry.register({
+      name: 'do-nothing',
+      description: 'Does nothing',
+      createMessage: () => new DoNothing(),
+    });
+
+    const client = await connectPair(registry);
+
+    const result = await client.callTool({ name: 'do-nothing', arguments: {} });
+
+    expect(result.content).toEqual([{ type: 'text', text: 'null' }]);
+    expect(commandBus.dispatched).toHaveLength(1);
+  });
+
   it('passes an empty input to the tool when the call carries no arguments', async () => {
     let seenInput: unknown;
     const registry = new McpToolRegistry(new StubCommandBus('order-1'), new StubQueryBus());

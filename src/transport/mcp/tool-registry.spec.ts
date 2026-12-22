@@ -91,6 +91,38 @@ describe('McpToolRegistry', () => {
     expect(queryBus.asked[0]).toMatchObject({ id: 'order-1' });
   });
 
+  it('serializes a void command result as null and dispatches it exactly once', async () => {
+    class DoNothing extends Command {}
+    const commandBus = new StubCommandBus();
+    const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+    registry.register({
+      name: 'do-nothing',
+      description: 'Does nothing',
+      createMessage: () => new DoNothing(),
+    });
+
+    const serialized = await registry.dispatch('do-nothing', {});
+
+    expect(serialized).toBe('null');
+    expect(commandBus.dispatched).toHaveLength(1);
+  });
+
+  it('serializes a query result of undefined as null', async () => {
+    class ReadNothing extends Query<void> {}
+    const queryBus = new StubQueryBus();
+    const registry = new McpToolRegistry(new StubCommandBus(), queryBus);
+    registry.register<void>({
+      name: 'read-nothing',
+      description: 'Reads nothing',
+      createMessage: () => new ReadNothing(),
+    });
+
+    const serialized = await registry.dispatch('read-nothing', {});
+
+    expect(serialized).toBe('null');
+    expect(queryBus.asked).toHaveLength(1);
+  });
+
   it('uses the tool serializer when the tool defines one', async () => {
     const registry = new McpToolRegistry(new StubCommandBus('order-1'), new StubQueryBus());
     registry.register<string>({

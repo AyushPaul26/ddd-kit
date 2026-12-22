@@ -152,7 +152,7 @@ The frontend side, with no UI framework.
 
 ## MCP
 
-`@jsisques/ddd-kit/mcp` exposes a registry of MCP tools that dispatch commands and queries through the application buses. Each tool builds its command or query from the serialized MCP tool input and serializes the result the bus returns (JSON by default); `registerMcpTools` puts the tools on an [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) `Server`, whose `tools/call` requests reach the buses.
+`@jsisques/ddd-kit/mcp` exposes a registry of MCP tools that dispatch commands and queries through the application buses. Each tool builds its command or query from the serialized MCP tool input and serializes the result the bus returns (JSON by default; a result with no value is sent as `null`); `registerMcpTools` puts the tools on an [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) `Server`, whose `tools/call` requests reach the buses.
 
 The MCP SDK is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
 
