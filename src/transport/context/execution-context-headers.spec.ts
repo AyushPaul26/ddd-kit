@@ -99,4 +99,73 @@ describe('executionContextFromHeaders', () => {
     expect(fromHeader.responseCorrelationId).toBe('corr-1');
     expect(fromTraceparent.responseCorrelationId).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
   });
+
+  it('accepts a correlation id of at most 128 letters, digits, or . _ : / + = @ - (S1)', () => {
+    const max = 'a'.repeat(128);
+    const accepted = executionContextFromHeaders({ 'x-correlation-id': max });
+    expect(accepted.correlationId).toBe(max);
+    expect(accepted.responseCorrelationId).toBe(max);
+
+    for (const character of ['.', '_', ':', '/', '+', '=', '@', '-']) {
+      const value = `Corr_1${character}2`;
+      expect(executionContextFromHeaders({ 'x-correlation-id': value }).correlationId, character).toBe(value);
+    }
+
+    const externalId = 'Root=1-67891233-abcdef012345678912345678';
+    expect(executionContextFromHeaders({ 'x-correlation-id': externalId }).correlationId).toBe(externalId);
+  });
+
+  it('counts a correlation id over 128 characters as missing, trimmed before measuring (S1)', () => {
+    const tooLong = executionContextFromHeaders({ 'x-correlation-id': 'a'.repeat(129) });
+    expect(tooLong.correlationId).toMatch(UUID_V7);
+    expect(tooLong.responseCorrelationId).toBe(tooLong.correlationId);
+
+    const echoed = executionContextFromHeaders({ 'x-correlation-id': 'a'.repeat(12000) });
+    expect(echoed.correlationId).toMatch(UUID_V7);
+    expect(echoed.responseCorrelationId).toMatch(UUID_V7);
+
+    const tooLongWithTraceparent = executionContextFromHeaders({
+      'x-correlation-id': 'a'.repeat(129),
+      traceparent: VALID_TRACEPARENT,
+    });
+    expect(tooLongWithTraceparent.correlationId).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
+
+    const max = 'a'.repeat(128);
+    expect(executionContextFromHeaders({ 'x-correlation-id': `  ${max} \t` }).correlationId).toBe(max);
+    expect(executionContextFromHeaders({ 'x-correlation-id': `  ${'a'.repeat(129)}  ` }).correlationId).toMatch(UUID_V7);
+    expect(executionContextFromHeaders({ 'x-correlation-id': 'corr-1\n' }).correlationId).toBe('corr-1');
+  });
+
+  it('counts a correlation id holding a character outside the allowed set as missing (S1)', () => {
+    const malformed = [
+      { name: 'inner space', value: 'corr 1' },
+      { name: 'carriage return', value: 'corr\r1' },
+      { name: 'line feed', value: 'corr\n1' },
+      { name: 'tab', value: 'corr\t1' },
+      { name: 'header injection', value: 'a b\r\nx: 1' },
+      { name: 'non-ASCII', value: 'corr-1-é' },
+      { name: 'comma list', value: 'corr-1,corr-2' },
+    ];
+
+    for (const { name, value } of malformed) {
+      const withTraceparent = executionContextFromHeaders({ 'x-correlation-id': value, traceparent: VALID_TRACEPARENT });
+      expect(withTraceparent.correlationId, name).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
+      expect(withTraceparent.responseCorrelationId, name).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
+    }
+
+    const injected = executionContextFromHeaders({ 'x-correlation-id': 'a b\r\nx: 1' });
+    expect(injected.correlationId).toMatch(UUID_V7);
+    expect(injected.responseCorrelationId).toMatch(UUID_V7);
+  });
+
+  it('skips an invalid correlation id like an empty one across lists and repeated headers (S1)', () => {
+    const fromList = executionContextFromHeaders({
+      'x-correlation-id': ['corr 1', 'corr-2'],
+      traceparent: VALID_TRACEPARENT,
+    });
+    expect(fromList.correlationId).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
+
+    const repeated = executionContextFromHeaders({ 'x-correlation-id': 'corr 1', 'X-Correlation-Id': 'corr-2' });
+    expect(repeated.correlationId).toBe('corr-2');
+  });
 });

@@ -5,6 +5,15 @@ import type { RequestHeaders } from '../idempotency/idempotent-dispatch.js';
 /** The client header that names the correlation id, when the client sets one ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md)). */
 const CORRELATION_ID_HEADER = 'x-correlation-id';
 
+/**
+ * The allowed form of a client `x-correlation-id` (issue #129): at most 128 characters after
+ * trimming, each one an ASCII letter, a digit, or one of `. _ : / + = @ -`, so UUIDs, ULIDs,
+ * base64/base64url and ids such as `Root=1-67891233-abcdef012345678912345678` pass. A value over
+ * the maximum or holding any other character — a space, a line break, a comma — counts as missing:
+ * it is never truncated or sanitized, and the fallback applies.
+ */
+const CORRELATION_ID_VALUE = /^[A-Za-z0-9._:/+=@-]{1,128}$/;
+
 /** The W3C traceparent header, whose trace-id is the fallback correlation id ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md)). */
 const TRACEPARENT_HEADER = 'traceparent';
 
@@ -24,15 +33,17 @@ export interface IRequestContext extends IExecutionContext {
 /**
  * Builds the execution context of an inbound request from its headers, framework-free
  * ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md), issue #44): the
- * correlation id is the `x-correlation-id` header when present, else the trace-id of a valid W3C
- * `traceparent`, else a fresh `generateUuidV7()` (the same fallback as the bus context
- * resolution). An absent or malformed `traceparent` degrades like the rest of the transport layer
- * and never throws; the lookup is case-insensitive, list values take their first entry, and empty
- * values count as missing. The remaining fields stay null until the auth ports of ADR-0020 exist.
+ * correlation id is the `x-correlation-id` header when present and within the allowed form (at
+ * most 128 characters of ASCII letters, digits, or `. _ : / + = @ -`; anything else counts as
+ * missing, issue #129), else the trace-id of a valid W3C `traceparent`, else a fresh
+ * `generateUuidV7()` (the same fallback as the bus context resolution). An absent or malformed
+ * `traceparent` degrades like the rest of the transport layer and never throws; the lookup is
+ * case-insensitive, list values take their first entry, and empty values count as missing.
+ * The remaining fields stay null until the auth ports of ADR-0020 exist.
  */
 export function executionContextFromHeaders(headers: RequestHeaders): IRequestContext {
   const correlationId =
-    readHeader(headers, CORRELATION_ID_HEADER) ?? readTraceId(headers) ?? generateUuidV7();
+    readHeader(headers, CORRELATION_ID_HEADER, CORRELATION_ID_VALUE) ?? readTraceId(headers) ?? generateUuidV7();
   return {
     correlationId,
     causationId: null,
@@ -42,11 +53,13 @@ export function executionContextFromHeaders(headers: RequestHeaders): IRequestCo
   };
 }
 
-function readHeader(headers: RequestHeaders, name: string): string | undefined {
+function readHeader(headers: RequestHeaders, name: string, pattern?: RegExp): string | undefined {
   for (const [headerName, value] of Object.entries(headers)) {
     if (headerName.toLowerCase() !== name) continue;
     const header = (Array.isArray(value) ? value[0] : value)?.trim();
-    if (header !== undefined && header !== '') return header;
+    if (header === undefined || header === '') continue;
+    if (pattern !== undefined && !pattern.test(header)) continue;
+    return header;
   }
   return undefined;
 }
