@@ -23,6 +23,11 @@ describe('toAuthContext', () => {
     expect(context.tenantId).toBeNull();
   });
 
+  it('pins the exact shape to userId and tenantId, dropping the rest of the principal', () => {
+    const principal = { ...PRINCIPAL, roles: ['admin'], email: 'admin@example.com' };
+    expect(toAuthContext(principal)).toStrictEqual({ userId: 'user-1', tenantId: 'tenant-1' });
+  });
+
   it('reads the principal without mutating it', () => {
     const before = structuredClone(PRINCIPAL);
     toAuthContext(PRINCIPAL);
