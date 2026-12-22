@@ -465,4 +465,44 @@ describe('CircuitBreaker ignores late non-probe calls', () => {
     await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
     expect(breaker.state).toBe('closed');
   });
+
+  it('ignores late failures of calls admitted before the breaker opened, after it recovers', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    const pendingCall = (message: string): { call: Promise<string>; release: () => void } => {
+      const { wait, release } = gate();
+      const call = breaker.execute(async () => {
+        await wait();
+        throw new Error(message);
+      });
+      return { call, release };
+    };
+    const first = pendingCall('late 1');
+    const second = pendingCall('late 2');
+    const third = pendingCall('late 3');
+    const fourth = pendingCall('late 4');
+
+    first.release();
+    await expect(first.call).rejects.toThrow('late 1');
+    second.release();
+    await expect(second.call).rejects.toThrow('late 2');
+    expect(breaker.state).toBe('open');
+
+    clock.advanceBy(5_000);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+
+    third.release();
+    await expect(third.call).rejects.toThrow('late 3');
+    fourth.release();
+    await expect(fourth.call).rejects.toThrow('late 4');
+    expect(breaker.state).toBe('closed');
+
+    // Only calls made after the recovery count towards the threshold.
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('closed');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+  });
 });

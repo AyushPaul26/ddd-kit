@@ -50,8 +50,9 @@ export class CircuitOpenException extends ApplicationException<typeof CircuitOpe
  *   elapse, checked lazily on call (no timers), the breaker turns half-open and allows one probe.
  * - Half-open: a probe success closes the breaker and resets the failure log; a probe failure
  *   re-opens it and restarts the cool-down. While a probe is in flight, further calls are rejected.
- * - Only the probe decides half-open transitions: a call admitted while closed that settles late,
- *   once the breaker is open or half-open, is ignored; its result or error still reaches its caller.
+ * - A call admitted while closed counts only if the breaker has not opened since: one that settles
+ *   late, while the breaker is open, half-open or closed again, is ignored; its result or error
+ *   still reaches its caller. Only the probe decides half-open transitions.
  *
  * The wrapped work must settle in bounded time: the breaker has no deadline of its own. A call that
  * never settles is never counted as a failure, and a probe that never settles keeps the breaker
@@ -70,6 +71,8 @@ export class CircuitBreaker {
   private readonly failureTimestamps: number[] = [];
   private currentState: CircuitBreakerState = 'closed';
   private openedAtMs: number | undefined;
+  /** Times the breaker has opened; a call admitted before the latest opening no longer counts. */
+  private openings = 0;
   private probeInFlight = false;
 
   constructor(options: ICircuitBreakerOptions) {
@@ -108,6 +111,7 @@ export class CircuitBreaker {
     if (isProbe) {
       this.probeInFlight = true;
     }
+    const openingsAtAdmission = this.openings;
 
     try {
       const result = await work();
@@ -123,18 +127,23 @@ export class CircuitBreaker {
       if (isProbe) {
         this.probeInFlight = false;
         this.failureTimestamps.push(settledAtMs);
-        this.currentState = 'open';
-        this.openedAtMs = settledAtMs;
-      } else if (this.currentState === 'closed') {
+        this.open(settledAtMs);
+      } else if (this.openings === openingsAtAdmission) {
+        // Not opened since admission, so still closed: only opening leaves that state.
         this.dropExpiredFailures(settledAtMs);
         this.failureTimestamps.push(settledAtMs);
         if (this.failureTimestamps.length >= this.failureThreshold) {
-          this.currentState = 'open';
-          this.openedAtMs = settledAtMs;
+          this.open(settledAtMs);
         }
       }
       throw error;
     }
+  }
+
+  private open(atMs: number): void {
+    this.currentState = 'open';
+    this.openedAtMs = atMs;
+    this.openings += 1;
   }
 
   /** Drops failures older than the window; a failure exactly `windowMs` old no longer counts. */

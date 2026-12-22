@@ -21,3 +21,4 @@
 
 - The health response for HTTP is in [ADR-0020](0020-transport-and-presentation-edges.md).
 - Redis or any real cache is an adapter of the application.
+- A call admitted before the circuit breaker last opened does not count when it settles, even if the breaker has closed again, so calls from before an outage cannot re-open a recovered breaker ([#139](https://github.com/JSisques/ddd-kit/issues/139)).
