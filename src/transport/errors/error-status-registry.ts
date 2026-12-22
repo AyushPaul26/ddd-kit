@@ -24,6 +24,7 @@ import { InvalidTimezoneException } from '../../domain/value-objects/timezone/in
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
+import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
 
 const UNREGISTERED_STATUS = 500;
@@ -56,6 +57,7 @@ const KIT_STATUSES: Readonly<Record<string, number>> = {
   [InvalidFilterFieldException.CODE]: 400,
   [FieldIsRequiredException.CODE]: 400,
   [InvalidRequestException.CODE]: 400,
+  [UnauthenticatedException.CODE]: 401,
   [VersionConflictException.CODE]: 409,
 };
 

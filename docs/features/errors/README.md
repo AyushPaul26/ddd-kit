@@ -8,6 +8,7 @@ sources:
   - src/domain/repositories/version-conflict.exception.ts
   - src/application/exceptions/application.exception.ts
   - src/infrastructure/buses/*.exception.ts
+  - src/transport/auth/unauthenticated.exception.ts
   - src/transport/errors/**
   - src/transport/validation/**
   - src/presentation/errors/**
@@ -44,10 +45,12 @@ flowchart TB
     end
     subgraph transport["transport"]
         ire["InvalidRequestException"]
+        ue["UnauthenticatedException"]
         vi["validateInput + Standard Schema"]
         esr["ErrorStatusRegistry"]
         pd["toProblemDetails,<br/>PROBLEM_JSON_MEDIA_TYPE"]
         ire --> ae
+        ue --> ae
         vi -->|"throws"| ire
         pd -->|"statusOf(code)"| esr
     end
@@ -65,6 +68,7 @@ flowchart TB
 | `ApplicationException<TCode>` | Same shape for application failures (a missing handler, a forbidden use case) | `src/application/exceptions/application.exception.ts` |
 | `ErrorStatusRegistry` | Maps an exception `code` to an HTTP status (400-599). Starts with the kit's codes; a context adds or overrides | `src/transport/errors/error-status-registry.ts` |
 | `InvalidRequestException` | An `ApplicationException` carrying every problem of a request as `issues` (`detail`, `pointer`, `parameter`) | `src/transport/errors/invalid-request.exception.ts` |
+| `UnauthenticatedException` | An `ApplicationException` for a missing or rejected token, answered as 401. Its message is fixed; the reason stays in `cause` | `src/transport/auth/unauthenticated.exception.ts` |
 | `validateInput` | Runs any [Standard Schema](https://standardschema.dev/) v1 schema (sync or async); on issues, throws `InvalidRequestException` with a JSON Pointer per field | `src/transport/validation/validate-input.ts` |
 | `toProblemDetails` | Builds the RFC 9457 body (`IProblemDetails`) from anything thrown | `src/transport/errors/problem-details.ts` |
 | `PROBLEM_JSON_MEDIA_TYPE` | `application/problem+json`, the media type to send | `src/transport/errors/problem-details.ts` |

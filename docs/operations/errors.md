@@ -15,7 +15,7 @@ status: current
 Every exception class the kit ships, its `CODE`, the HTTP status of the default `ErrorStatusRegistry` (`src/transport/errors/error-status-registry.ts:KIT_STATUSES`), and where it is raised. The rules of the status are in [ADR-0006](../decisions/0006-http-status-comes-from-a-per-context-registry.md); how the code reaches the client is in [Errors - flows](../features/errors/flows.md).
 
 - **Retryable** means only what a source comment says: the caller of `IWriteRepository` "reloads and retries, or gives up" (`version-conflict.exception.ts`). Nothing else in the kit marks a retry, and the kit ships no retry policy for exceptions.
-The sections below are grouped by the subpath export that ships each class. `Handler*Exception` and `InvalidRequestException` extend `ApplicationException` although their files live in `infrastructure` and `transport`.
+The sections below are grouped by the subpath export that ships each class. `Handler*Exception`, `InvalidRequestException` and `UnauthenticatedException` extend `ApplicationException` although their files live in `infrastructure` and `transport`.
 
 ## Domain (`@jsisques/ddd-kit/domain`)
 
@@ -51,7 +51,7 @@ The sections below are grouped by the subpath export that ships each class. `Han
 |---|---|---|---|---|---|---|
 | `ApplicationException<TCode>` | — (abstract) | `Error` | base for every application failure | — | — | — |
 
-No concrete `ApplicationException` subclass ships in `application`; the kit's two come from `infrastructure` and one from `transport`.
+No concrete `ApplicationException` subclass ships in `application`; the kit's own come from `infrastructure` and `transport`.
 
 ## Infrastructure (`@jsisques/ddd-kit/infrastructure`)
 
@@ -65,6 +65,7 @@ No concrete `ApplicationException` subclass ships in `application`; the kit's tw
 | Class | CODE | Base | Cause | Raised in | HTTP (default) | Retryable |
 |---|---|---|---|---|---|---|
 | `InvalidRequestException` | `INVALID_REQUEST` | `ApplicationException` | a Standard Schema validation found issues; carries every `IRequestIssue` (`detail`, `pointer`, `parameter`) | `src/transport/validation/validate-input.ts:validateInput` | 400 | no: the request must change |
+| `UnauthenticatedException` | `UNAUTHENTICATED` | `ApplicationException` | the request has no token, or it is malformed, invalid or expired; the reason stays in `cause` and is never sent | the application's `IAuthenticator`, or the code that reads the token when there is none | 401 | no: the request needs a valid token |
 
 Synthetic codes (no class):
 
@@ -85,7 +86,7 @@ Not raised by the kit's backend; these are the client-side codes.
 
 ## Default statuses of the kit
 
-`KIT_STATUSES` registers 400 for `INVALID_BOOLEAN`, `INVALID_COLOR`, `INVALID_DATE`, `INVALID_EMAIL`, `INVALID_ENUM`, `INVALID_FILENAME`, `INVALID_HEX`, `INVALID_IP`, `INVALID_JSON`, `INVALID_LOCALE`, `INVALID_MIME_TYPE`, `INVALID_NUMBER`, `INVALID_PHONE`, `INVALID_PHONE_CODE`, `INVALID_SLUG`, `INVALID_STRING`, `INVALID_TIMEZONE`, `INVALID_URL`, `INVALID_UUID`, `INVALID_FILTER_FIELD`, `FIELD_IS_REQUIRED`, `INVALID_REQUEST` (22 codes), and 409 for `VERSION_CONFLICT` (`error-status-registry.ts`). A context may override any of them (`new ErrorStatusRegistry({ [InvalidUuidException.CODE]: 404 })`, `src/transport/errors/problem-details.spec.ts`).
+`KIT_STATUSES` registers 400 for `INVALID_BOOLEAN`, `INVALID_COLOR`, `INVALID_DATE`, `INVALID_EMAIL`, `INVALID_ENUM`, `INVALID_FILENAME`, `INVALID_HEX`, `INVALID_IP`, `INVALID_JSON`, `INVALID_LOCALE`, `INVALID_MIME_TYPE`, `INVALID_NUMBER`, `INVALID_PHONE`, `INVALID_PHONE_CODE`, `INVALID_SLUG`, `INVALID_STRING`, `INVALID_TIMEZONE`, `INVALID_URL`, `INVALID_UUID`, `INVALID_FILTER_FIELD`, `FIELD_IS_REQUIRED`, `INVALID_REQUEST` (22 codes), 401 for `UNAUTHENTICATED`, and 409 for `VERSION_CONFLICT` (`error-status-registry.ts`). A context may override any of them (`new ErrorStatusRegistry({ [InvalidUuidException.CODE]: 404 })`, `src/transport/errors/problem-details.spec.ts`).
 
 > Inferred: the two `Handler*` codes are left unregistered because they are wiring mistakes that should never reach a client; registering them as 500 explicitly would only make the intent explicit.
 

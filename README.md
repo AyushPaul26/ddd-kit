@@ -122,6 +122,7 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Area | Exports |
 | --- | --- |
 | Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
+| Auth | `IAuthenticator`, `IAuthorizer`, `toAuthContext`, `UnauthenticatedException`, which answers 401 |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
 | Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
 | Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and drops a repeated key through the inbox |

@@ -25,6 +25,7 @@ import { InvalidTimezoneException } from '../../domain/value-objects/timezone/in
 import { InvalidUrlException } from '../../domain/value-objects/url/invalid-url.exception.js';
 import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uuid.exception.js';
 import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
+import { UnauthenticatedException } from '../auth/unauthenticated.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
 import { PROBLEM_JSON_MEDIA_TYPE } from './problem-json-media-type.constants.js';
@@ -128,6 +129,20 @@ describe('toProblemDetails', () => {
       status: 400,
       detail: 'Invalid UUID: value is not a well-formed UUID',
       code: 'INVALID_UUID',
+    });
+  });
+
+  it('describes a rejected token as a 401 without the reason it was rejected', () => {
+    const cause = new Error('jwt expired');
+    const error = new UnauthenticatedException({ cause });
+
+    expect(error.cause).toBe(cause);
+    expect(toProblemDetails(error, { registry: new ErrorStatusRegistry() })).toEqual({
+      type: 'about:blank',
+      title: 'Unauthorized',
+      status: 401,
+      detail: 'A valid token is required',
+      code: 'UNAUTHENTICATED',
     });
   });
 

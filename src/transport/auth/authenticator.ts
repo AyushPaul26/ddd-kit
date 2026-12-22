@@ -8,8 +8,13 @@ import type { IPrincipal } from './principal.js';
  */
 export interface IAuthenticator {
   /**
-   * Resolves `token` to the principal it carries. Rejects when the token is missing, invalid or
-   * expired, so the transport answers 401 and the message is never handled.
+   * Resolves `token` to the principal it carries. Rejects with `UnauthenticatedException` when the
+   * token is empty, malformed, invalid or expired, so the transport answers 401 and the message is
+   * never handled. Any other rejection is an operational failure, such as an unreachable key source,
+   * and answers 500 unless its code is registered with another status.
+   *
+   * A request without a token never reaches this method: the caller that reads the token throws
+   * `UnauthenticatedException` itself, or runs the request as anonymous if the operation allows it.
    */
   authenticate(token: string): Promise<IPrincipal>;
 }
