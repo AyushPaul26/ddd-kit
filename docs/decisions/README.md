@@ -25,3 +25,4 @@ Each file records one decision: what was decided, why, and what it costs.
 | [0019](0019-projections-rebuild-from-the-global-stream-sagas-wait-for-design.md) | Projections rebuild from the global stream; sagas wait for their design | Accepted |
 | [0020](0020-transport-and-presentation-edges.md) | Transport and presentation carry auth, correlation, idempotency and health | Accepted |
 | [0021](0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md) | GraphQL and MCP ship as subpaths with optional peer dependencies | Accepted |
+| [0022](0022-mcp-tool-failures-are-results-that-hide-internals.md) | An MCP tool failure is a result that hides internals | Accepted |

@@ -159,6 +159,7 @@ The MCP SDK is an optional peer dependency: importing the package root or any ot
 ```ts
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { McpToolRegistry, registerMcpTools } from '@jsisques/ddd-kit/mcp';
+import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
 
 const registry = new McpToolRegistry(commandBus, queryBus);
 
@@ -169,8 +170,11 @@ registry.register<string>({
 });
 
 const server = new Server({ name: 'shop', version: '1.0.0' }, { capabilities: { tools: {} } });
-registerMcpTools(registry, server);
+const statuses = new ErrorStatusRegistry({ OUT_OF_STOCK: 409 }); // the codes of your contexts
+registerMcpTools(registry, server, statuses);
 ```
+
+A tool that fails answers a result with `isError: true` whose text is the JSON of `{ code, status, message }`. The status comes from the `ErrorStatusRegistry`, which is optional and defaults to the kit's own codes: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. An unregistered code counts as 500. An unknown tool is a request error, `-32602`.
 
 ## GraphQL
 
@@ -216,7 +220,7 @@ Each layer ships as its own subpath export. The package root re-exports `domain`
 | `@jsisques/ddd-kit/infrastructure` | Framework-free adapters for domain and application ports | domain, application |
 | `@jsisques/ddd-kit/presentation` | Frontend: view models, presenters, UI-facing mapping | domain, application |
 | `@jsisques/ddd-kit/transport` | Backend: request parsing, response envelopes, error mapping | domain, application |
-| `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application |
+| `@jsisques/ddd-kit/mcp` | MCP tools that dispatch commands and queries through the buses (optional peer: `@modelcontextprotocol/sdk`) | domain, application, transport |
 | `@jsisques/ddd-kit/graphql` | Criteria and pagination inputs for GraphQL resolvers, and the mapping of exceptions to GraphQL errors (optional peer: `graphql`) | domain, application, transport |
 
 `tests/architecture/layers.spec.ts` enforces the dependency rule on every relative import.

@@ -148,6 +148,8 @@ describe('McpToolRegistry', () => {
       createMessage: (input) => new GetOrder((input as { id: string }).id),
     });
 
+    expect(registry.has('place-order')).toBe(true);
+    expect(registry.has('ghost')).toBe(false);
     expect(registry.list()).toEqual([
       { name: 'place-order', description: 'Places an order' },
       { name: 'get-order', description: 'Reads an order' },

@@ -25,6 +25,7 @@ Main use cases:
 - A bus or a handler fails with an `ApplicationException` subclass.
 - `transport` validates a request with `validateInput` and answers 400 with every failing field.
 - `transport` turns anything thrown into a Problem Details body with `toProblemDetails`.
+- `registerMcpTools` turns the failure of an MCP tool into a result with `isError: true` that follows the same rules ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)).
 - A client turns an error response into a `ProblemDetailsError` with `toProblemDetailsError`, grouped per field for forms.
 
 ## Components (C4 level 3)

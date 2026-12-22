@@ -46,7 +46,7 @@ describe('mcp subpath isolation', () => {
     expect(violations).toEqual([]);
   });
 
-  it('lets src/transport/mcp import only the SDK and the application and domain layers of the kit', () => {
+  it('lets src/transport/mcp import only the SDK, the application and domain layers and the transport errors of the kit', () => {
     const violations = sourceFiles(MCP)
       .flatMap((file) =>
         importSpecifiers(file)
@@ -56,8 +56,8 @@ describe('mcp subpath isolation', () => {
             if (!specifier.startsWith('.')) return true;
             const target = resolve(dirname(file), specifier);
             if (target.startsWith(MCP + sep)) return false; // relative imports within src/transport/mcp
-            const inLayer = (layer: string) => target.startsWith(join(SRC, layer) + sep);
-            return !inLayer('application') && !inLayer('domain');
+            const inFolder = (...path: string[]) => target.startsWith(join(SRC, ...path) + sep);
+            return !inFolder('application') && !inFolder('domain') && !inFolder('transport', 'errors');
           })
           .map((specifier) => `${file.slice(MCP.length + 1)} -> ${specifier}`),
       );

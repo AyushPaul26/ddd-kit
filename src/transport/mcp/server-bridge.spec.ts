@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Command } from '../../application/commands/command.js';
@@ -9,6 +10,9 @@ import type { CommandResult } from '../../application/commands/command.js';
 import type { QueryResult } from '../../application/queries/query.js';
 import type { Query } from '../../application/queries/query.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
+import { ApplicationException } from '../../application/exceptions/application.exception.js';
+import { InvalidEmailException } from '../../domain/value-objects/email/invalid-email.exception.js';
+import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
 import { registerMcpTools } from './server-bridge.js';
 import { McpToolRegistry } from './tool-registry.js';
 
@@ -30,6 +34,24 @@ class StubCommandBus implements ICommandBus {
   }
 }
 
+/** Command bus whose handler always fails with `error`. */
+class FailingCommandBus implements ICommandBus {
+  constructor(private readonly error: unknown) {}
+
+  async dispatch<TCommand extends Command<unknown>>(): Promise<CommandResult<TCommand>> {
+    await Promise.resolve();
+    throw this.error;
+  }
+}
+
+class OutOfStockException extends ApplicationException<typeof OutOfStockException.CODE> {
+  static readonly CODE = 'OUT_OF_STOCK';
+
+  constructor() {
+    super(OutOfStockException.CODE, 'Out of stock: book');
+  }
+}
+
 /** Query bus stub that records every asked query; the bridge tests never ask one. */
 class StubQueryBus implements IQueryBus {
   readonly asked: Query<unknown>[] = [];
@@ -46,10 +68,10 @@ afterEach(async () => {
   await Promise.all(openServers.splice(0).map((server) => server.close()));
 });
 
-async function connectPair(registry: McpToolRegistry): Promise<Client> {
+async function connectPair(registry: McpToolRegistry, statuses?: ErrorStatusRegistry): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const server = new Server({ name: 'kit-test', version: '0.0.0' }, { capabilities: { tools: {} } });
-  registerMcpTools(registry, server);
+  registerMcpTools(registry, server, statuses);
   openServers.push(server);
   const client = new Client({ name: 'kit-test-client', version: '0.0.0' });
   await server.connect(serverTransport);
@@ -130,13 +152,79 @@ describe('registerMcpTools', () => {
     expect(seenInput).toEqual({});
   });
 
-  it('fails the call when the registry does not know the tool, without touching the buses', async () => {
+  it('answers -32602 when the registry does not know the tool, without touching the buses', async () => {
     const commandBus = new StubCommandBus();
-    const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+    const queryBus = new StubQueryBus();
+    const client = await connectPair(new McpToolRegistry(commandBus, queryBus));
 
+    const error = await client.callTool({ name: 'ghost', arguments: {} }).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(McpError);
+    expect(error).toMatchObject({ code: ErrorCode.InvalidParams, data: undefined });
+    expect((error as McpError).message).toContain('Unknown tool: ghost');
+    expect(commandBus.dispatched).toEqual([]);
+    expect(queryBus.asked).toEqual([]);
+  });
+});
+
+describe('registerMcpTools when a tool fails', () => {
+  const SECRET = 'connect ECONNREFUSED postgres://admin:s3cret@10.0.0.4:5432';
+  const HIDDEN = errorResult('INTERNAL_ERROR', 500, 'An unexpected error occurred.');
+
+  /** The whole result the client must see, so nothing else of the error can slip through. */
+  function errorResult(code: string, status: number, message: string): unknown {
+    return { isError: true, content: [{ type: 'text', text: JSON.stringify({ code, status, message }) }] };
+  }
+
+  async function callFailingWith(error: unknown, statuses?: ErrorStatusRegistry): Promise<unknown> {
+    const registry = new McpToolRegistry(new FailingCommandBus(error), new StubQueryBus());
+    registry.register<string>({
+      name: 'place-order',
+      description: 'Places an order',
+      createMessage: () => new PlaceOrder('book'),
+    });
+    const client = await connectPair(registry, statuses);
+    return client.callTool({ name: 'place-order', arguments: {} });
+  }
+
+  it.each([
+    ['a plain error', new Error(SECRET)],
+    ['an error with an integer code and data', Object.assign(new Error(SECRET), { code: 1234, data: { dsn: SECRET } })],
+    ['an MCP SDK error', new McpError(ErrorCode.InvalidParams, SECRET, { dsn: SECRET })],
+    ['something that is not an error', SECRET],
+  ])('hides everything about %s', async (_case, error) => {
+    expect(await callFailingWith(error)).toEqual(HIDDEN);
+  });
+
+  it('keeps the message of a kit exception that maps below 500', async () => {
+    const error = new InvalidEmailException('missing @');
+    expect(await callFailingWith(error)).toEqual(errorResult('INVALID_EMAIL', 400, error.message));
+  });
+
+  it('hides the message of a context exception until its code is registered', async () => {
+    expect(await callFailingWith(new OutOfStockException())).toEqual(
+      errorResult('OUT_OF_STOCK', 500, 'An unexpected error occurred.'),
+    );
+    expect(await callFailingWith(new OutOfStockException(), new ErrorStatusRegistry({ OUT_OF_STOCK: 409 }))).toEqual(
+      errorResult('OUT_OF_STOCK', 409, 'Out of stock: book'),
+    );
+  });
+
+  it('hides an error thrown while building the message or serializing the result', async () => {
+    const fail = (): never => {
+      throw new Error(SECRET);
+    };
+    const registry = new McpToolRegistry(new StubCommandBus('order-1'), new StubQueryBus());
+    registry.register<string>({ name: 'bad-input', description: 'Fails to build', createMessage: fail });
+    registry.register<string>({
+      name: 'bad-output',
+      description: 'Fails to serialize',
+      createMessage: () => new PlaceOrder('book'),
+      serializeResult: fail,
+    });
     const client = await connectPair(registry);
 
-    await expect(client.callTool({ name: 'ghost', arguments: {} })).rejects.toThrow(/no tool registered/);
-    expect(commandBus.dispatched).toEqual([]);
+    expect(await client.callTool({ name: 'bad-input', arguments: {} })).toEqual(HIDDEN);
+    expect(await client.callTool({ name: 'bad-output', arguments: {} })).toEqual(HIDDEN);
   });
 });

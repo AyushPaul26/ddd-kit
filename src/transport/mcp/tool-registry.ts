@@ -82,6 +82,11 @@ export class McpToolRegistry {
     return [...this.tools.entries()].map(([name, tool]) => ({ name, description: tool.description }));
   }
 
+  /** Whether a tool is registered under `name`. */
+  has(name: string): boolean {
+    return this.tools.has(name);
+  }
+
   /**
    * Builds the message of the tool named `name` from the serialized MCP tool input and dispatches
    * it through the command or query bus, returning the result serialized by the tool. Throws when
