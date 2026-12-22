@@ -40,6 +40,89 @@ describe('InMemoryUnitOfWork', () => {
     expect(log).toEqual(['commit']);
   });
 
+  it('awaits an asynchronous commit before starting the next or resolving the run', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const gate = deferred();
+
+    const pending = uow.run(() => {
+      uow.registerChange(async () => {
+        log.push('first-start');
+        await gate.promise;
+        log.push('first-end');
+      });
+      uow.registerChange(() => log.push('second'));
+      return 'done';
+    });
+
+    try {
+      await Promise.resolve();
+      expect([...log]).toEqual(['first-start']);
+    } finally {
+      gate.resolve();
+      await pending;
+    }
+
+    await expect(pending).resolves.toBe('done');
+    expect(log).toEqual(['first-start', 'first-end', 'second']);
+  });
+
+  it('keeps synchronous commits together before another microtask can observe them', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    let observed: string[] = [];
+
+    await uow.run(() => {
+      uow.registerChange(() => {
+        log.push('first');
+        queueMicrotask(() => {
+          observed = [...log];
+        });
+      });
+      uow.registerChange(() => log.push('second'));
+    });
+
+    expect(observed).toEqual(['first', 'second']);
+  });
+
+  it('propagates an asynchronous commit rejection and leaves later commits unrun', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const failure = new Error('async commit failed');
+    const rejected = Promise.reject(failure);
+    // Handle the source rejection independently: the assertion is about run().
+    void rejected.catch(() => undefined);
+
+    await expect(
+      uow.run(() => {
+        uow.registerChange(() => log.push('first'));
+        uow.registerChange(() => rejected);
+        uow.registerChange(() => log.push('third'));
+      }),
+    ).rejects.toBe(failure);
+
+    expect(log).toEqual(['first']);
+    expect(() => uow.registerChange(() => undefined)).toThrow(UnitOfWorkNotActiveException);
+  });
+
+  it('waits for a nested asynchronous change at the outer commit, in registration order', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+
+    await uow.run(async () => {
+      await uow.run(() => {
+        uow.registerChange(async () => {
+          await Promise.resolve();
+          log.push('inner');
+        });
+      });
+      expect(log).toEqual([]);
+      uow.registerChange(() => log.push('outer'));
+    });
+
+    expect(log).toEqual(['inner', 'outer']);
+  });
+
   it('discards the changes when the work throws and rethrows the error unchanged', async () => {
     const uow = new InMemoryUnitOfWork();
     const log: string[] = [];

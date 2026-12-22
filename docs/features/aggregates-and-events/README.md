@@ -113,6 +113,10 @@ never see each other's changes. A nested `run` joins the outer one: its changes 
 and if only the nested one throws, only its changes are discarded. Await it: a nested `run` that ends with changes
 after the outer one has settled rejects with `UnitOfWorkNotActiveException`.
 
+Registered changes may be synchronous or asynchronous and commit in registration order.
+The outer run waits for asynchronous changes. A throwing or rejecting change rejects that run and
+prevents later changes from running; already committed changes are not rolled back.
+
 ## Depends on / used by
 
 - Uses: [value objects](../value-objects/README.md) for ids, and the event bus and execution context of
