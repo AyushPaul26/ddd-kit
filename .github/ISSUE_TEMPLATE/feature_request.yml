@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a new feature or improvement for @jsisques/ddd-kit
+title: "[enhancement]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem does this feature solve? What are you trying to do that the kit does not support today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the feature or change you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any alternative solutions or workarounds you have considered. Optional.
+    validations:
+      required: false
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Affected layer
+      description: Which layer of the kit does this affect?
+      options:
+        - domain
+        - application
+        - infrastructure
+        - transport
+        - presentation
+        - not sure
+    validations:
+      required: false
