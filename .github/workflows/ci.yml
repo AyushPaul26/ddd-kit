@@ -27,6 +27,11 @@ jobs:
 
   check-graphql-16:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lower bound of the graphql peer range in package.json, and the latest 16.x.
+        graphql: ['16.9.0', '^16']
     steps:
       - uses: actions/checkout@v7
 
@@ -39,6 +44,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm add -D graphql@^16
+      - run: pnpm add -D graphql@${{ matrix.graphql }}
 
       - run: pnpm check
