@@ -16,12 +16,20 @@ export interface ICircuitBreakerOptions {
   readonly clock: IClock;
 }
 
-/** Thrown when a call is rejected while the circuit breaker is open, before any work runs. */
+/**
+ * Thrown when a call is rejected before any work runs: the circuit breaker is open, or it is
+ * half-open and its probe is still in flight. The code is the same; the message gives the reason.
+ */
 export class CircuitOpenException extends ApplicationException<typeof CircuitOpenException.CODE> {
   static readonly CODE = 'CIRCUIT_OPEN';
 
-  constructor() {
-    super(CircuitOpenException.CODE, 'Circuit breaker is open; calls are rejected until the cool-down elapses');
+  constructor(state: Exclude<CircuitBreakerState, 'closed'> = 'open') {
+    super(
+      CircuitOpenException.CODE,
+      state === 'open'
+        ? 'Circuit breaker is open; calls are rejected until the cool-down elapses'
+        : 'Circuit breaker is half-open; calls are rejected until the in-flight probe settles',
+    );
   }
 }
 
@@ -72,8 +80,9 @@ export class CircuitBreaker {
   }
 
   /**
-   * Runs `work` behind the breaker. While open, rejects with {@link CircuitOpenException} without
-   * running work; otherwise resolves with the call's result, counting a rejection as a failure.
+   * Runs `work` behind the breaker. While open, or while a half-open probe is in flight, rejects
+   * with {@link CircuitOpenException} without running work; otherwise resolves with the call's
+   * result, counting a rejection as a failure.
    */
   async execute<T>(work: () => Promise<T>): Promise<T> {
     const now = this.clock.now().getTime();
@@ -87,7 +96,7 @@ export class CircuitBreaker {
     }
 
     if (this.probeInFlight) {
-      throw new CircuitOpenException();
+      throw new CircuitOpenException('half-open');
     }
     const isProbe = this.currentState === 'half-open';
     if (isProbe) {

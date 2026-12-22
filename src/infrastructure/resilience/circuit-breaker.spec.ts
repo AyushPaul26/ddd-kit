@@ -137,7 +137,12 @@ describe('CircuitBreaker open state and cool-down', () => {
     await tripOpen(breaker, calls);
 
     clock.advanceBy(4_999); // still inside the 5s cool-down
-    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    const rejection = breaker.execute(failingWork(calls));
+    await expect(rejection).rejects.toThrow(CircuitOpenException);
+    await expect(rejection).rejects.toMatchObject({
+      code: 'CIRCUIT_OPEN',
+      message: 'Circuit breaker is open; calls are rejected until the cool-down elapses',
+    });
     expect(calls.count).toBe(2);
     expect(breaker.state).toBe('open');
   });
@@ -214,7 +219,13 @@ describe('CircuitBreaker open state and cool-down', () => {
     });
 
     // The probe is in flight: a concurrent call is rejected, not queued nor run.
-    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    const rejection = breaker.execute(failingWork(calls));
+    await expect(rejection).rejects.toThrow(CircuitOpenException);
+    await expect(rejection).rejects.toMatchObject({
+      code: 'CIRCUIT_OPEN',
+      message: 'Circuit breaker is half-open; calls are rejected until the in-flight probe settles',
+    });
+    expect(breaker.state).toBe('half-open');
     expect(calls.count).toBe(3);
 
     release?.();
