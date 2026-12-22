@@ -182,6 +182,8 @@ A tool that fails answers a result with `isError: true` whose text is the JSON o
 
 `toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`.
 
+`toCriteria` and `toPagination` take the page size options of `parseCriteria` as a second argument: `defaultPageSize` paginates every query, and `maxPageSize` rejects a larger `pageSize`. Both are optional, and without `maxPageSize` any page size is accepted.
+
 `toCriteria` does not check which fields are allowed: that stays the caller's `FilterFieldRegistry` rule, run on the result. `graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
 
 ```ts
@@ -189,11 +191,14 @@ import { FilterFieldRegistry } from '@jsisques/ddd-kit';
 import { toCriteria, toGraphQLError } from '@jsisques/ddd-kit/graphql';
 import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
 
-const criteria = toCriteria({
-  filters: [{ field: 'status', operator: 'eq', value: 'active' }],
-  sorts: [{ field: 'createdAt', direction: 'desc' }],
-  pagination: { page: 1, pageSize: 20 },
-});
+const criteria = toCriteria(
+  {
+    filters: [{ field: 'status', operator: 'eq', value: 'active' }],
+    sorts: [{ field: 'createdAt', direction: 'desc' }],
+    pagination: { page: 1, pageSize: 20 },
+  },
+  { defaultPageSize: 20, maxPageSize: 100 },
+);
 
 const fields = new FilterFieldRegistry({ status: ['eq', 'in'], createdAt: ['eq'] });
 fields.assertAllowed(criteria); // throws InvalidFilterFieldException on an unknown field or operator

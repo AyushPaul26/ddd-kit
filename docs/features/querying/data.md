@@ -147,7 +147,8 @@ Exactly what `parseCriteria` enforces (`src/transport/querying/parse-criteria.ts
 | Page beyond the last | an empty `items` with the full `total` |
 
 The kit ships **no default page size and no default cap**: both are per context, through `defaultPageSize` and
-`maxPageSize` in `IParseCriteriaOptions`.
+`maxPageSize` in `IParseCriteriaOptions`. The GraphQL inputs `toCriteria` and `toPagination` take the same two
+options (`src/transport/graphql/pagination-input.ts`).
 
 ### Filter value types in the query string
 

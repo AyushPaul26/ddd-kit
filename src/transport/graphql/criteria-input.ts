@@ -6,7 +6,7 @@ import type { IPagination } from '../../domain/querying/pagination/pagination.js
 import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
-import { toPagination, type IGraphQLPaginationInput } from './pagination-input.js';
+import { toPagination, type GraphQLPaginationOptions, type IGraphQLPaginationInput } from './pagination-input.js';
 
 /** A filter argument of a GraphQL query: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */
 export interface IGraphQLFilterInput {
@@ -51,12 +51,12 @@ const valueIssue = (operator: string, value: unknown): string | undefined => {
  * Builds a `Criteria` from the arguments of a GraphQL query. Filters carry the typed shape of the
  * `filter[<field>][<operator>]=<value>` parameters `parseCriteria` reads; operators and directions are
  * checked against the kit's closed sets, values against `FilterValue`, and pagination follows the
- * `parseCriteria` rules for `page`
- * and `pageSize`. Throws `InvalidRequestException` with one issue per wrong argument. Which fields a
+ * `parseCriteria` rules for `page` and `pageSize`, with its optional `defaultPageSize` and
+ * `maxPageSize`. Throws `InvalidRequestException` with one issue per wrong argument. Which fields a
  * context allows stays the `FilterFieldRegistry` rule, but unlike `parseCriteria` this function does
  * not check fields: the caller must run the result through `FilterFieldRegistry.assertAllowed`.
  */
-export function toCriteria(input: IGraphQLCriteriaInput): Criteria {
+export function toCriteria(input: IGraphQLCriteriaInput, options: GraphQLPaginationOptions = {}): Criteria {
   const issues: IRequestIssue[] = [];
   // The wire can carry null items where the schema makes them nullable.
   const filterItems: readonly (IGraphQLFilterInput | null)[] = input.filters ?? [];
@@ -93,7 +93,7 @@ export function toCriteria(input: IGraphQLCriteriaInput): Criteria {
   });
   let pagination: IPagination | null = null;
   try {
-    pagination = toPagination(input.pagination ?? {});
+    pagination = toPagination(input.pagination ?? {}, options);
   } catch (error) {
     if (!(error instanceof InvalidRequestException)) throw error;
     issues.push(...error.issues.map((issue) => ({ ...issue, parameter: `pagination.${issue.parameter}` })));

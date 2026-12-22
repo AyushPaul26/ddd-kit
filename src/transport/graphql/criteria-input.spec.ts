@@ -162,6 +162,24 @@ describe('toCriteria', () => {
     ]);
   });
 
+  it('applies the default page size, also without a pagination argument', () => {
+    expect(toCriteria({}, { defaultPageSize: 25 }).pagination).toEqual({ page: 1, pageSize: 25 });
+    expect(toCriteria({ pagination: { page: 3 } }, { defaultPageSize: 25 }).pagination).toEqual({ page: 3, pageSize: 25 });
+  });
+
+  it('caps the page size', () => {
+    let caught: unknown;
+    try {
+      toCriteria({ pagination: { pageSize: 2147483647 } }, { maxPageSize: 100 });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(InvalidRequestException);
+    expect((caught as InvalidRequestException).issues).toEqual([
+      { parameter: 'pagination.pageSize', detail: 'must be at most 100' },
+    ]);
+  });
+
   describe('input the types exclude but the wire can carry', () => {
     const issuesOf = (input: unknown): unknown => {
       let caught: unknown;
