@@ -149,8 +149,13 @@ function parseSorts(params: URLSearchParams, fields: FilterFieldRegistry, issues
 function parsePositiveInteger(params: URLSearchParams, parameter: string, issues: IRequestIssue[]): number | undefined {
   const text = params.get(parameter);
   if (text === null) return undefined;
-  if (POSITIVE_INTEGER.test(text)) return Number(text);
-  issues.push({ parameter, detail: `"${text}" is not a positive integer` });
+  if (!POSITIVE_INTEGER.test(text)) {
+    issues.push({ parameter, detail: `"${text}" is not a positive integer` });
+    return undefined;
+  }
+  const value = Number(text);
+  if (Number.isSafeInteger(value)) return value;
+  issues.push({ parameter, detail: 'too large' });
   return undefined;
 }
 
@@ -163,7 +168,7 @@ function parsePagination(
   const hasPageSize = params.has('pageSize');
   const page = parsePositiveInteger(params, 'page', issues);
   const pageSize = parsePositiveInteger(params, 'pageSize', issues) ?? (hasPageSize ? undefined : options.defaultPageSize);
-  if ((hasPage && !Number.isInteger(page)) || (hasPageSize && !Number.isInteger(pageSize))) return null;
+  if ((hasPage && page === undefined) || (hasPageSize && pageSize === undefined)) return null;
   if (pageSize === undefined) {
     if (hasPage) issues.push({ parameter: 'pageSize', detail: 'required with page' });
     return null;

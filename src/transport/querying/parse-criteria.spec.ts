@@ -137,4 +137,21 @@ describe('parseCriteria', () => {
       { parameter: 'pageSize', detail: 'must be at most 100' },
     ]);
   });
+
+  it.each([
+    ['a digit string that overflows to Infinity', '9'.repeat(309)],
+    ['the first unsafe integer', '9007199254740992'],
+  ])('rejects %s as page or pageSize', (_case, huge) => {
+    const limits = { defaultPageSize: 20, maxPageSize: 100 };
+
+    expect(issuesOf(`pageSize=${huge}`, limits)).toEqual([{ parameter: 'pageSize', detail: 'too large' }]);
+    expect(issuesOf(`page=${huge}&pageSize=10`, limits)).toEqual([{ parameter: 'page', detail: 'too large' }]);
+  });
+
+  it('accepts the largest safe integer as page', () => {
+    expect(parseCriteria('page=9007199254740991&pageSize=10', options).pagination).toEqual({
+      page: Number.MAX_SAFE_INTEGER,
+      pageSize: 10,
+    });
+  });
 });

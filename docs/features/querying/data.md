@@ -146,7 +146,7 @@ What `parseCriteria` enforces (`src/transport/querying/parse-criteria.ts:parsePa
 | Neither, with `defaultPageSize` | `{ page: 1, pageSize: defaultPageSize }` (every request is paginated) |
 | `page` or `pageSize` not matching `/^[1-9]\d*$/` | issue `"<text>" is not a positive integer`; `0` and negatives are rejected |
 | `page` or `pageSize` given twice | no issue: the first value is used |
-| Digit string too large to be a finite number | no issue and `pagination = null`, even with `defaultPageSize` or `maxPageSize` (see **Open questions**) |
+| `page` or `pageSize` above `Number.MAX_SAFE_INTEGER` | issue `too large`, whatever `maxPageSize` is |
 | `pageSize > maxPageSize` | issue `pageSize: "must be at most <maxPageSize>"` |
 | Page beyond the last | an empty `items` with the full `total` |
 
@@ -199,8 +199,6 @@ Not applicable: nothing is persisted. `InMemoryReadRepository` keeps a `Map` tha
 
 ## Open questions
 
-- A very large `page` or `pageSize` turns pagination off in `parseCriteria`. Is that a bug to fix?
-  `TBD (owner: Javier Plaza Sisqués)`
 - Should `contains` be case-insensitive, or should that be the application's `readField`'s job?
   `TBD (owner: Javier Plaza Sisqués)`
 - Should a kit-wide default `pageSize` or cap exist, or stay per context?
