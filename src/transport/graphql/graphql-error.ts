@@ -12,14 +12,27 @@ const HIDDEN_DETAIL = 'An unexpected error occurred.';
  * the kit exception `code`, and the status comes from the `ErrorStatusRegistry`, so exceptions never
  * know about GraphQL. Below 500 the exception message is kept; from 500 on the message is generic so
  * internals do not leak. Anything that is not a kit exception is a 500 with code `INTERNAL_ERROR`.
- * Every error carries the extensions `{ code, status }`: the kit code and its registry status. Below
+ * Every error it maps carries the extensions `{ code, status }`: the kit code and its registry status. Below
  * 500 an `InvalidRequestException` adds its `issues` as `errors`, the member `toProblemDetails` uses.
+ *
+ * graphql-js wraps what a resolver throws, so a `GraphQLError` is mapped by the error it wraps, keeping
+ * its path and locations. One that wraps no other kind of error was raised by graphql-js or already
+ * mapped, and is returned as it is.
  */
 export function toGraphQLError(error: unknown, registry: ErrorStatusRegistry): GraphQLError {
-  const known = error instanceof DomainException || error instanceof ApplicationException;
-  const code = known ? error.code : INTERNAL_ERROR_CODE;
+  const cause = unwrap(error);
+  if (error instanceof GraphQLError && cause instanceof GraphQLError) return error;
+  const known = cause instanceof DomainException || cause instanceof ApplicationException;
+  const code = known ? cause.code : INTERNAL_ERROR_CODE;
   const status = known ? registry.statusOf(code) : 500;
-  const message = known && status < 500 ? error.message : HIDDEN_DETAIL;
-  const errors = error instanceof InvalidRequestException && status < 500 ? { errors: error.issues } : {};
-  return new GraphQLError(message, { extensions: { code, status, ...errors } });
+  const message = known && status < 500 ? cause.message : HIDDEN_DETAIL;
+  const errors = cause instanceof InvalidRequestException && status < 500 ? { errors: cause.issues } : {};
+  // The option types of graphql 16 accept null but not undefined.
+  const { nodes = null, source = null, positions = null, path = null } = error instanceof GraphQLError ? error : {};
+  return new GraphQLError(message, { nodes, source, positions, path, extensions: { code, status, ...errors } });
+}
+
+/** The innermost error: graphql-js may wrap a `GraphQLError` in another one. */
+function unwrap(error: unknown): unknown {
+  return error instanceof GraphQLError && error.originalError ? unwrap(error.originalError) : error;
 }

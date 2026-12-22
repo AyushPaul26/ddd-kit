@@ -178,7 +178,7 @@ A tool that fails answers a result with `isError: true` whose text is the JSON o
 
 ## GraphQL
 
-`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end.
+`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak. The `issues` of an `InvalidRequestException` travel in the `errors` extension, as `toProblemDetails` sends them, so the client knows which argument is wrong; `toProblemDetailsErrorFromGraphQL` reads them back in the front end. An error graphql-js already wrapped, as a hook such as `formatError` receives it, is mapped by its original error and keeps its path and locations. A `GraphQLError` with no original error is returned as it is: graphql-js raised it, it was already mapped, or a resolver threw it on purpose, and then its message reaches the client.
 
 `toCriteria` checks operators, directions and filter values at runtime, and throws an `InvalidRequestException` with one issue per wrong argument: a filter without `value`, an object as a value or a `null` item in a list never reaches the `Criteria`. An explicit `null` is a valid filter value, except with `in`.
 
@@ -198,10 +198,9 @@ const criteria = toCriteria({
 const fields = new FilterFieldRegistry({ status: ['eq', 'in'], createdAt: ['eq'] });
 fields.assertAllowed(criteria); // throws InvalidFilterFieldException on an unknown field or operator
 
-// In the resolver error path, toGraphQLError takes the error the resolver caught, not one already
-// wrapped by graphql-js: in a hook such as formatError, pass its originalError.
+// toGraphQLError takes the error a resolver caught or the one a hook such as formatError receives.
 const registry = new ErrorStatusRegistry();
-const cause = new Error('boom'); // whatever the resolver caught
+const cause = new Error('boom'); // whatever the resolver or the hook got
 const error = toGraphQLError(cause, registry); // extensions: { code, status }, plus errors for an InvalidRequestException
 ```
 

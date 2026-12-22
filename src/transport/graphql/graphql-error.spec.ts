@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { buildSchema, graphql, GraphQLError } from 'graphql';
 import { describe, expect, it } from 'vitest';
 
 import { ApplicationException } from '../../application/exceptions/application.exception.js';
@@ -74,5 +74,73 @@ describe('toGraphQLError', () => {
       expect(error.message).toBe('An unexpected error occurred.');
       expect(error.extensions).toEqual({ code: 'INTERNAL_ERROR', status: 500 });
     }
+  });
+});
+
+/** The error a server hook such as `formatError` receives: graphql-js already wrapped what the resolver threw. */
+async function errorOf(source: string, thrown?: unknown, variableValues?: Record<string, unknown>): Promise<GraphQLError> {
+  const result = await graphql({
+    schema: buildSchema('type Query { order(id: Int): String }'),
+    source,
+    rootValue: {
+      order: () => {
+        throw thrown;
+      },
+    },
+    ...(variableValues && { variableValues }),
+  });
+  const error = result.errors?.[0];
+  if (error === undefined) throw new Error('The query was expected to fail');
+  return error;
+}
+
+describe('toGraphQLError with an error already wrapped by graphql-js', () => {
+  const at = { path: ['order'], locations: [{ line: 1, column: 3 }] };
+
+  it('maps the kit exception the resolver threw and keeps its path and locations', async () => {
+    const issues = [{ parameter: 'id', detail: 'required' }];
+    const wrapped = await errorOf('{ order }', new InvalidRequestException(issues));
+    expect(toGraphQLError(wrapped, new ErrorStatusRegistry()).toJSON()).toEqual({
+      message: 'The request is not valid: 1 problem',
+      extensions: { code: 'INVALID_REQUEST', status: 400, errors: issues },
+      ...at,
+    });
+  });
+
+  it('hides the message of a wrapped kit exception whose code the registry does not know', async () => {
+    const wrapped = await errorOf('{ order }', new OrderNotFoundException());
+    expect(toGraphQLError(wrapped, new ErrorStatusRegistry()).toJSON()).toEqual({
+      message: 'An unexpected error occurred.',
+      extensions: { code: 'ORDER_NOT_FOUND', status: 500 },
+      ...at,
+    });
+  });
+
+  it('hides the message and the extensions of any other wrapped error', async () => {
+    const thrown = Object.assign(new Error('secret'), { extensions: { host: 'secret' } });
+    const error = toGraphQLError(await errorOf('{ order }', thrown), new ErrorStatusRegistry());
+    expect(error.toJSON()).toEqual({
+      message: 'An unexpected error occurred.',
+      extensions: { code: 'INTERNAL_ERROR', status: 500 },
+      ...at,
+    });
+    expect(error.originalError).toBeUndefined();
+  });
+
+  it('keeps the syntax, validation and variable errors graphql-js raised itself', async () => {
+    const errors = [
+      await errorOf('{'),
+      await errorOf('{ missing }'),
+      await errorOf('query ($id: Int) { order(id: $id) }', undefined, { id: 'x' }),
+    ];
+    for (const error of errors) expect(toGraphQLError(error, new ErrorStatusRegistry())).toBe(error);
+  });
+
+  it('keeps an error that was already mapped, also when a resolver threw it', async () => {
+    const mapped = toGraphQLError(new InvalidFilterFieldException('unknown field "x"'), new ErrorStatusRegistry());
+    expect(toGraphQLError(mapped, new ErrorStatusRegistry())).toBe(mapped);
+
+    const wrapped = await errorOf('{ order }', mapped);
+    expect(toGraphQLError(wrapped, new ErrorStatusRegistry()).toJSON()).toEqual({ ...mapped.toJSON(), ...at });
   });
 });
