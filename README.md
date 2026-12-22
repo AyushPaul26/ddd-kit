@@ -1,5 +1,7 @@
 # @jsisques/ddd-kit
 
+[![npm version](https://img.shields.io/npm/v/@jsisques/ddd-kit)](https://www.npmjs.com/package/@jsisques/ddd-kit)
+
 Framework-free DDD building blocks for TypeScript: aggregate root with domain events, value objects, criteria and paginated results.
 
 The kit defines how to work: the contracts, base classes and conventions of every layer, with the framework-free logic of patterns such as event sourcing and the outbox, and in-memory adapters for tests and prototypes. Real adapters (databases, brokers, frameworks) belong to each application ([ADR-0010](docs/decisions/0010-the-kit-defines-how-to-work.md)).
