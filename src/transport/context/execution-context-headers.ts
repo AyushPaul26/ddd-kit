@@ -53,7 +53,7 @@ function readHeader(headers: RequestHeaders, name: string): string | undefined {
 
 function readTraceId(headers: RequestHeaders): string | undefined {
   const traceparent = readHeader(headers, TRACEPARENT_HEADER);
-  if (traceparent === undefined || traceparent.length !== 55) return undefined;
+  if (traceparent === undefined) return undefined;
   const match = TRACEPARENT.exec(traceparent);
   if (match === null || /^0+$/.test(match[1] ?? '')) return undefined;
   return match[1];

@@ -57,7 +57,8 @@ describe('executionContextFromHeaders', () => {
 
   it('degrades to a fresh UUID v7 when the traceparent is malformed, whatever the malformation (S1)', () => {
     const malformed = [
-      { name: 'wrong length', value: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b' },
+      { name: 'too short', value: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b' },
+      { name: 'too long', value: `${VALID_TRACEPARENT}-00` },
       { name: 'bad hex', value: '00-4bf92f3577b34da6a3ce929d0e0e473z-00f067aa0ba902b7-01' },
       { name: 'uppercase hex', value: '00-4BF92F3577B34DA6A3CE929D0E0E4736-00F067AA0BA902B7-01' },
       { name: 'all-zero trace-id', value: '00-00000000000000000000000000000000-00f067aa0ba902b7-01' },
