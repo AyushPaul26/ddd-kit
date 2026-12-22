@@ -8,8 +8,8 @@ const CORRELATION_ID_HEADER = 'x-correlation-id';
 /** The W3C traceparent header, whose trace-id is the fallback correlation id ([ADR-0020](../../../docs/decisions/0020-transport-and-presentation-edges.md)). */
 const TRACEPARENT_HEADER = 'traceparent';
 
-/** A W3C `traceparent`: `version-traceId-spanId-flags`, lowercase hex, version `00`, trace-id not all zero. */
-const TRACEPARENT = /^00-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/;
+/** A W3C `traceparent`: `version-traceId-spanId-flags`, lowercase hex, version `00`, trace-id and parent-id not all zero. */
+const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/;
 
 /**
  * The execution context of the request plus the correlation id to set on the response: the same
@@ -55,6 +55,6 @@ function readTraceId(headers: RequestHeaders): string | undefined {
   const traceparent = readHeader(headers, TRACEPARENT_HEADER);
   if (traceparent === undefined) return undefined;
   const match = TRACEPARENT.exec(traceparent);
-  if (match === null || /^0+$/.test(match[1] ?? '')) return undefined;
+  if (match === null || /^0+$/.test(match[1] ?? '') || /^0+$/.test(match[2] ?? '')) return undefined;
   return match[1];
 }
