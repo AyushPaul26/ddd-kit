@@ -1,31 +1,15 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { importSpecifiers, sourceFiles } from './import-specifiers.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
 const GRAPHQL = join(SRC, 'transport', 'graphql');
 
-// Static `from` imports/re-exports, side-effect imports and dynamic imports.
-const IMPORT_SPECIFIER =
-  /(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-
 const PACKAGE_SPECIFIER = 'graphql';
 const SUBPATH_SPECIFIER = '@jsisques/ddd-kit/graphql';
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-  });
-}
-
-function importSpecifiers(file: string): string[] {
-  const code = readFileSync(file, 'utf8');
-  return [...code.matchAll(IMPORT_SPECIFIER)].map((match) => match[1] ?? match[2] ?? match[3] ?? '');
-}
 
 function underGraphql(file: string): boolean {
   return file.startsWith(GRAPHQL + sep);

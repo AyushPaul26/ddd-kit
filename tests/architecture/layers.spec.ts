@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { importSpecifiers, sourceFiles } from './import-specifiers.js';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../../src');
 
@@ -18,27 +19,13 @@ const ALLOWED: Record<Layer, readonly Layer[]> = {
   transport: ['domain', 'application'],
 };
 
-// Static `from` imports/re-exports, side-effect imports and dynamic imports.
-const IMPORT_SPECIFIER =
-  /(?:import|export)[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-  });
-}
-
 function layerOf(path: string): Layer | undefined {
   const [first] = relative(SRC, path).split(sep);
   return LAYERS.find((layer) => layer === first);
 }
 
 function importedPaths(file: string): string[] {
-  const code = readFileSync(file, 'utf8');
-  return [...code.matchAll(IMPORT_SPECIFIER)]
-    .map((match) => match[1] ?? match[2] ?? match[3] ?? '')
+  return importSpecifiers(file)
     .filter((specifier) => specifier.startsWith('.'))
     .map((specifier) => resolve(dirname(file), specifier));
 }
