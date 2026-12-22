@@ -18,6 +18,10 @@ const HIDDEN_DETAIL = 'An unexpected error occurred.';
  * graphql-js wraps what a resolver throws, so a `GraphQLError` is mapped by the error it wraps, keeping
  * its path and locations. One that wraps no other kind of error was raised by graphql-js or already
  * mapped, and is returned as it is.
+ *
+ * The mapped error keeps what it was mapped from as `cause`, for server-side logging. Like a native `cause`
+ * it is not enumerable, so it is not serialized to the client. `originalError` is left `undefined`: GraphQL
+ * Yoga and Envelop mask errors that have a foreign one, also below 500.
  */
 export function toGraphQLError(error: unknown, registry: ErrorStatusRegistry): GraphQLError {
   const cause = unwrap(error);
@@ -29,7 +33,9 @@ export function toGraphQLError(error: unknown, registry: ErrorStatusRegistry): G
   const errors = cause instanceof InvalidRequestException && status < 500 ? { errors: cause.issues } : {};
   // The option types of graphql 16 accept null but not undefined.
   const { nodes = null, source = null, positions = null, path = null } = error instanceof GraphQLError ? error : {};
-  return new GraphQLError(message, { nodes, source, positions, path, extensions: { code, status, ...errors } });
+  const mapped = new GraphQLError(message, { nodes, source, positions, path, extensions: { code, status, ...errors } });
+  // Set afterwards: graphql 16 has no `cause` option, and graphql 17 also copies it to `originalError`.
+  return Object.defineProperty(mapped, 'cause', { value: cause, writable: true, configurable: true });
 }
 
 /** The innermost error: graphql-js may wrap a `GraphQLError` in another one. */

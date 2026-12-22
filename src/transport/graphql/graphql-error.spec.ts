@@ -75,6 +75,27 @@ describe('toGraphQLError', () => {
       expect(error.extensions).toEqual({ code: 'INTERNAL_ERROR', status: 500 });
     }
   });
+
+  it('keeps the original error as cause for server logs without serializing anything of it', () => {
+    const thrown = Object.assign(new Error('secret message'), {
+      code: 'SECRET_CODE',
+      extensions: { code: 'SECRET_CODE', host: 'secret-host' },
+    });
+    const error = toGraphQLError(thrown, new ErrorStatusRegistry());
+    expect(error.cause).toBe(thrown);
+    expect(Object.getOwnPropertyDescriptor(error, 'cause')?.enumerable).toBe(false);
+    // GraphQL Yoga and Envelop mask errors that have a foreign originalError, even below 500.
+    expect(error.originalError).toBeUndefined();
+    const body = { message: 'An unexpected error occurred.', extensions: { code: 'INTERNAL_ERROR', status: 500 } };
+    expect(error.toJSON()).toEqual(body);
+    expect(JSON.stringify(error)).toBe(JSON.stringify(body));
+  });
+
+  it('keeps a thrown value that is not an Error as cause', () => {
+    for (const thrown of ['boom', null, undefined, {}]) {
+      expect(toGraphQLError(thrown, new ErrorStatusRegistry()).cause).toBe(thrown);
+    }
+  });
 });
 
 /** The error a server hook such as `formatError` receives: graphql-js already wrapped what the resolver threw. */
@@ -127,6 +148,21 @@ describe('toGraphQLError with an error already wrapped by graphql-js', () => {
     expect(error.originalError).toBeUndefined();
   });
 
+  it('keeps the error the resolver threw as cause, not the graphql-js wrapper, and serializes nothing of it', async () => {
+    const thrown = Object.assign(new Error('secret'), { extensions: { host: 'secret' } });
+    const error = toGraphQLError(await errorOf('{ order }', thrown), new ErrorStatusRegistry());
+    expect(error.cause).toBe(thrown);
+    expect(error.originalError).toBeUndefined();
+    const body = {
+      message: 'An unexpected error occurred.',
+      locations: at.locations,
+      path: at.path,
+      extensions: { code: 'INTERNAL_ERROR', status: 500 },
+    };
+    expect(error.toJSON()).toEqual(body);
+    expect(JSON.stringify(error)).toBe(JSON.stringify(body));
+  });
+
   it('keeps the syntax, validation and variable errors graphql-js raised itself', async () => {
     const errors = [
       await errorOf('{'),
@@ -142,5 +178,12 @@ describe('toGraphQLError with an error already wrapped by graphql-js', () => {
 
     const wrapped = await errorOf('{ order }', mapped);
     expect(toGraphQLError(wrapped, new ErrorStatusRegistry()).toJSON()).toEqual({ ...mapped.toJSON(), ...at });
+  });
+
+  it('returns an already mapped error as is, with its cause', () => {
+    const thrown = new InvalidFilterFieldException('unknown field "x"');
+    const mapped = toGraphQLError(thrown, new ErrorStatusRegistry());
+    expect(toGraphQLError(mapped, new ErrorStatusRegistry())).toBe(mapped);
+    expect(mapped.cause).toBe(thrown);
   });
 });
