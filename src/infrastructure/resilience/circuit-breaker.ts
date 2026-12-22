@@ -53,6 +53,12 @@ export class CircuitOpenException extends ApplicationException<typeof CircuitOpe
  * - Only the probe decides half-open transitions: a call admitted while closed that settles late,
  *   once the breaker is open or half-open, is ignored; its result or error still reaches its caller.
  *
+ * The wrapped work must settle in bounded time: the breaker has no deadline of its own. A call that
+ * never settles is never counted as a failure, and a probe that never settles keeps the breaker
+ * half-open, so this instance rejects every later call even after the dependency recovers. Wrap work
+ * that may hang in a `Timeout`: `breaker.execute(() => timeout.execute(work))`. A timed-out call
+ * rejects, so the breaker counts it as a failure and a stuck probe re-opens the breaker.
+ *
  * All time comes from the injected clock (`clock.now().getTime()`), never `Date.now()`, so tests
  * with an advanceable fake clock stay deterministic.
  */
