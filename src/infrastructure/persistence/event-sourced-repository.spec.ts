@@ -11,10 +11,10 @@ import { InMemoryEventStore } from './in-memory-event-store.js';
 import { InMemorySnapshotStore } from './in-memory-snapshot-store.js';
 import { EveryNEventsSnapshotPolicy } from './every-n-events-snapshot-policy.js';
 import { EventSourcedRepository } from './event-sourced-repository.js';
-import { storageKey } from '../repositories/storage-key.js';
 
 const ID_A = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const ID_B = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
+const COUNTER_STREAM = `Counter:string:${ID_A}`;
 
 class CounterIncremented extends DomainEvent {
   static readonly EVENT_NAME = 'COUNTER_INCREMENTED';
@@ -57,6 +57,7 @@ class Counter extends EventSourcedAggregateRoot<UuidValueObject> {
 function setup() {
   const eventStore = new InMemoryEventStore();
   const repository = new EventSourcedRepository<UuidValueObject, Counter>({
+    aggregateType: 'Counter',
     eventStore,
     create: (id) => new Counter(id),
   });
@@ -88,20 +89,58 @@ describe('EventSourcedRepository', () => {
     await expect(repository.findById(new UuidValueObject(ID_B))).resolves.toBeNull();
   });
 
-  it('keys the stream by the id storage key, so equal value-object ids share the stream', async () => {
+  it('keys the stream by the aggregate type and the id storage key, so equal value-object ids share the stream', async () => {
     const { repository, eventStore } = setup();
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
     await repository.save(counter);
 
-    expect(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0)).toHaveLength(1);
+    expect(await eventStore.read(COUNTER_STREAM, 0)).toHaveLength(1);
     expect((await repository.findById(new UuidValueObject(ID_A)))?.value).toBe(1);
+  });
+
+  it('keeps the streams and snapshots of two aggregate types with the same id apart', async () => {
+    const eventStore = new InMemoryEventStore();
+    const snapshotStore = new InMemorySnapshotStore();
+    const repositoryOf = (aggregateType: string) =>
+      new EventSourcedRepository<UuidValueObject, Counter>({
+        aggregateType,
+        eventStore,
+        create: (id) => new Counter(id),
+        snapshot: {
+          store: snapshotStore,
+          policy: new EveryNEventsSnapshotPolicy(1),
+          serialize: (aggregate) => aggregate.value,
+          restore: (aggregate, state) => {
+            aggregate.value = state as number;
+          },
+        },
+      });
+    const users = repositoryOf('User');
+    const carts = repositoryOf('Cart');
+    const id = new UuidValueObject(ID_A);
+    const user = new Counter(id);
+    user.incrementBy(1);
+    await users.save(user);
+
+    await expect(carts.findById(id)).resolves.toBeNull();
+
+    const cart = new Counter(id);
+    cart.incrementBy(5);
+    await expect(carts.save(cart)).resolves.toBeUndefined();
+
+    expect((await users.findById(id))?.value).toBe(1);
+    expect((await carts.findById(id))?.value).toBe(5);
+    expect(values(await eventStore.read(`User:string:${ID_A}`, 0))).toEqual([1]);
+    expect(values(await eventStore.read(`Cart:string:${ID_A}`, 0))).toEqual([5]);
+    expect((await snapshotStore.load(`User:string:${ID_A}`))?.state).toBe(1);
+    expect((await snapshotStore.load(`Cart:string:${ID_A}`))?.state).toBe(5);
   });
 
   it('appends the recorded events with the aggregate version as expectedVersion, then clears them', async () => {
     const { repository, eventStore } = setup();
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
     counter.incrementBy(2);
@@ -125,7 +164,7 @@ describe('EventSourcedRepository', () => {
 
   it('surfaces the store VersionConflictException on a stale save and leaves the stored stream and recorded events unchanged', async () => {
     const { repository, eventStore } = setup();
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
     await repository.save(counter);
@@ -172,7 +211,7 @@ describe('EventSourcedRepository', () => {
 
     await repository.save(counter);
 
-    expect(values(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1, 2]);
+    expect(values(await eventStore.read(COUNTER_STREAM, 0))).toEqual([1, 2]);
     expect(counter.peekDomainEvents()).toEqual([]);
   });
 });
@@ -190,6 +229,7 @@ describe('EventSourcedRepository with snapshots', () => {
     const eventStore = new InMemoryEventStore();
     const snapshotStore = new InMemorySnapshotStore();
     const repository = new EventSourcedRepository<UuidValueObject, Counter>({
+      aggregateType: 'Counter',
       eventStore,
       create: (id) => new Counter(id),
       snapshot: {
@@ -208,7 +248,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
   it('loads from the latest snapshot and replays only the events after it', async () => {
     const { repository, snapshotStore } = setupWithSnapshots(3);
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
     counter.incrementBy(2);
@@ -243,7 +283,7 @@ describe('EventSourcedRepository with snapshots', () => {
     found?.incrementBy(3);
     await repository.save(found as Counter);
 
-    expect(values(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1, 2, 3]);
+    expect(values(await eventStore.read(COUNTER_STREAM, 0))).toEqual([1, 2, 3]);
   });
 
   it('takes no snapshot before the policy threshold', async () => {
@@ -254,7 +294,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await repository.save(counter);
 
-    expect(await snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toBeNull();
+    expect(await snapshotStore.load(COUNTER_STREAM)).toBeNull();
   });
 
   it('stores the snapshot with the stream key, the aggregate version, the serialized state and a takenAt', async () => {
@@ -264,12 +304,12 @@ describe('EventSourcedRepository with snapshots', () => {
 
     await repository.save(counter);
 
-    expect(await snapshotStore.load(storageKey(new UuidValueObject(ID_A)))).toMatchObject({
-      stream: storageKey(new UuidValueObject(ID_A)),
+    expect(await snapshotStore.load(COUNTER_STREAM)).toMatchObject({
+      stream: COUNTER_STREAM,
       version: 1,
       state: { value: 2 },
     });
-    expect((await snapshotStore.load(storageKey(new UuidValueObject(ID_A))))?.takenAt).toBeInstanceOf(Date);
+    expect((await snapshotStore.load(COUNTER_STREAM))?.takenAt).toBeInstanceOf(Date);
   });
 
   it('resolves the save and keeps the events appended when the serialize step of the snapshot throws', async () => {
@@ -278,7 +318,7 @@ describe('EventSourcedRepository with snapshots', () => {
         throw new Error('cannot serialize');
       },
     });
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
@@ -299,7 +339,7 @@ describe('EventSourcedRepository with snapshots', () => {
         save: (snapshot) => inner.save(snapshot),
       },
     });
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
@@ -319,7 +359,7 @@ describe('EventSourcedRepository with snapshots', () => {
         },
       },
     });
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
@@ -351,12 +391,12 @@ describe('EventSourcedRepository with snapshots', () => {
     await expect(repository.save(counter)).resolves.toBeUndefined();
 
     expect(reported).toEqual([failure]);
-    expect(values(await eventStore.read(storageKey(new UuidValueObject(ID_A)), 0))).toEqual([1]);
+    expect(values(await eventStore.read(COUNTER_STREAM, 0))).toEqual([1]);
   });
 
   it('takes no snapshot of a state with events that are not stored yet', async () => {
     const { repository, snapshotStore } = setupWithSnapshots(1);
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
@@ -381,7 +421,7 @@ describe('EventSourcedRepository with snapshots', () => {
         reported.push(error);
       },
     });
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
@@ -404,7 +444,7 @@ describe('EventSourcedRepository with snapshots', () => {
         throw new Error('hook failure');
       },
     });
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
 
@@ -429,7 +469,7 @@ describe('EventSourcedRepository with snapshots', () => {
           throw new Error('async hook failure');
         },
       });
-      const stream = storageKey(new UuidValueObject(ID_A));
+      const stream = COUNTER_STREAM;
       const counter = new Counter(new UuidValueObject(ID_A));
       counter.incrementBy(1);
 
@@ -470,7 +510,7 @@ describe('EventSourcedRepository with snapshots', () => {
   it('stamps the snapshot takenAt from the injected clock', async () => {
     const clock = new FixedClock(new Date('2026-03-01T12:00:00Z'));
     const { repository, snapshotStore } = setupWithSnapshots(1, { clock });
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(2);
 
@@ -481,7 +521,7 @@ describe('EventSourcedRepository with snapshots', () => {
 
   it('leaves the stored snapshot unchanged when the save is rejected by a version conflict', async () => {
     const { repository, snapshotStore } = setupWithSnapshots(1);
-    const stream = storageKey(new UuidValueObject(ID_A));
+    const stream = COUNTER_STREAM;
     const counter = new Counter(new UuidValueObject(ID_A));
     counter.incrementBy(1);
     await repository.save(counter);

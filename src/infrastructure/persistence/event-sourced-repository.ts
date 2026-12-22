@@ -39,6 +39,11 @@ export interface ISnapshotOptions<TAggregate> {
 }
 
 export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
+  /**
+   * Name of the aggregate type, the same one its events carry in `aggregateType`. It is part of the
+   * stream name, so each type needs its own, and changing it leaves the stored streams and snapshots behind.
+   */
+  aggregateType: string;
   /** The event store that keeps the aggregate's stream. */
   eventStore: IEventStore;
   /** Builds an empty aggregate for an id; `findById` rehydrates the returned instance. */
@@ -53,7 +58,8 @@ export interface IEventSourcedRepositoryOptions<TId, TAggregate> {
 
 /**
  * Generic write repository for event-sourced aggregates ([ADR-0015](../../../docs/decisions/0015-persistence-unit-of-work-event-store-and-snapshots.md)):
- * it stores only events, never state. `findById` reads the whole stream (the storage key of the id)
+ * it stores only events, never state. `findById` reads the whole stream (named after the
+ * aggregate type and the storage key of the id, so two types can share an id and a store)
  * and rehydrates a new aggregate built by `create`, which carries the stored version; an id with no
  * stored events loads as `null`. `save` appends the recorded events with the loaded version as the
  * expected version and clears them only once the append succeeded, so a rejected save keeps its
@@ -88,7 +94,7 @@ export class EventSourcedRepository<
   constructor(private readonly options: IEventSourcedRepositoryOptions<TId, TAggregate>) {}
 
   async save(aggregate: TAggregate): Promise<void> {
-    const stream = storageKey(aggregate.id);
+    const stream = this.streamOf(aggregate.id);
     const events: readonly DomainEvent[] = aggregate.peekDomainEvents();
     await this.options.eventStore.append(stream, events, aggregate.version - events.length);
     aggregate.clearDomainEvents(events.length);
@@ -96,7 +102,7 @@ export class EventSourcedRepository<
   }
 
   async findById(id: TId): Promise<TAggregate | null> {
-    const stream = storageKey(id);
+    const stream = this.streamOf(id);
     const snapshots = this.options.snapshot;
     const snapshot = (await snapshots?.store.load(stream)) ?? null;
     if (snapshot !== null && snapshots !== undefined) {
@@ -114,6 +120,10 @@ export class EventSourcedRepository<
     const aggregate = this.options.create(id);
     aggregate.rehydrate(events);
     return aggregate;
+  }
+
+  private streamOf(id: TId): string {
+    return `${this.options.aggregateType}:${storageKey(id)}`;
   }
 
   /**

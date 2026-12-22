@@ -89,7 +89,7 @@ flowchart TB
 | `VersionConflictException` | `VERSION_CONFLICT`: the version being written against is not the stored one | `src/domain/repositories/version-conflict.exception.ts` |
 | `InMemoryWriteRepository` | State-stored adapter: version check, store, then publish the events | `src/infrastructure/repositories/in-memory-write-repository.ts` |
 | `InMemoryReadRepository` | Views filled with `put` and `remove`. Search is described in [querying](../querying/README.md) | `src/infrastructure/repositories/in-memory-read-repository.ts` |
-| `storageKey` | Map and stream key built from the id's primitives | `src/infrastructure/repositories/storage-key.ts` |
+| `storageKey` | Map key built from the id's primitives. Stream names put the aggregate type before it | `src/infrastructure/repositories/storage-key.ts` |
 | `IPersistenceMapper` | Contract between an aggregate and its stored model. No implementation ships | `src/infrastructure/persistence/persistence-mapper.ts` |
 | `IUnitOfWork`, `InMemoryUnitOfWork` | Runs a work and commits its registered changes only if it succeeds | `src/application/persistence/unit-of-work.ts`, `src/infrastructure/persistence/in-memory-unit-of-work.ts` |
 | `UnitOfWorkCommandBusMiddleware` | Runs each command inside the unit of work | `src/infrastructure/persistence/unit-of-work-middleware.ts` |
@@ -144,8 +144,6 @@ the projection contract ships and sagas do not.
 - Which layer owns retry after a version conflict? `TBD (owner: Javier Plaza Sisqués)`
 - `IProjection` is synchronous. How should a read model over a database implement it?
   `TBD (owner: Javier Plaza Sisqués)`
-- The stream key is the id alone, without the aggregate type. Must ids be unique across types that share an
-  event store? `TBD (owner: Javier Plaza Sisqués)`
 
 ## See also
 

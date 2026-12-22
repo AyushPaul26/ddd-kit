@@ -87,8 +87,10 @@ does not check it, and the event store takes a stream's version from its last ev
 | `IStoredEvent` | `event`, `position` | `position` is monotonic across streams, starting at 1 in `InMemoryEventStore` |
 | `ISnapshot` | `stream`, `version`, `state`, `takenAt` | One per stream. `state` comes from the repository's `serialize`. Replay resumes at `version + 1` |
 
-Keys and stream names come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type
-and value of a primitive, or the sorted entries of an object.
+Keys come from `storageKey(id)` (`src/infrastructure/repositories/storage-key.ts`): the type and value of a
+primitive, or the sorted entries of an object. `EventSourcedRepository` names streams and snapshots
+`<aggregateType>:<storageKey(id)>`, for example `Order:string:0190a1b2-…`, so two aggregate types can share an id
+and a store. Changing the `aggregateType` option leaves the stored streams behind.
 
 ## Retention
 

@@ -6,7 +6,7 @@
  * snapshot configuration of the repository owns how the state is serialized and restored.
  */
 export interface ISnapshot {
-  /** The stream the snapshot belongs to (the storage key of the aggregate id). */
+  /** The stream the snapshot belongs to (the aggregate type and the storage key of its id). */
   stream: string;
   /** The aggregate version the state represents; replay resumes at `version + 1` (`read` is inclusive). */
   version: number;
