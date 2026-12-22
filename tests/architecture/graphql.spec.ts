@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { importSpecifiers, sourceFiles } from './import-specifiers.js';
+import { importSpecifiers, isPackageSpecifier, sourceFiles } from './import-specifiers.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
@@ -22,7 +22,7 @@ describe('graphql subpath isolation', () => {
       .flatMap((file) =>
         importSpecifiers(file)
           .filter((specifier) => {
-            if (specifier === PACKAGE_SPECIFIER || specifier === SUBPATH_SPECIFIER) return true;
+            if (isPackageSpecifier(specifier, PACKAGE_SPECIFIER) || specifier === SUBPATH_SPECIFIER) return true;
             return specifier.startsWith('.') && resolve(dirname(file), specifier).startsWith(GRAPHQL + sep);
           })
           .map((specifier) => `${file.slice(SRC.length + 1)} -> ${specifier}`),
@@ -36,7 +36,7 @@ describe('graphql subpath isolation', () => {
         importSpecifiers(file)
           .filter((specifier) => {
             if (specifier.startsWith('node:')) return false;
-            if (specifier === PACKAGE_SPECIFIER) return false;
+            if (isPackageSpecifier(specifier, PACKAGE_SPECIFIER)) return false;
             if (!specifier.startsWith('.')) return true;
             const target = resolve(dirname(file), specifier);
             if (target.startsWith(GRAPHQL + sep)) return false; // relative imports within src/transport/graphql

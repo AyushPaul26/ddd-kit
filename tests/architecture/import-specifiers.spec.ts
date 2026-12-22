@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { importSpecifiers, importSpecifiersFromSource, sourceFiles } from './import-specifiers.js';
+import { importSpecifiers, importSpecifiersFromSource, isPackageSpecifier, sourceFiles } from './import-specifiers.js';
 
 const TEMP_DIR = mkdtempSync(join(tmpdir(), 'architecture-import-specifiers-'));
 
@@ -91,6 +91,15 @@ describe('import specifiers from a file', () => {
     const file = join(TEMP_DIR, 'sample.ts');
     writeFileSync(file, "import x = require('@forbidden/sdk');\nconst lazy = import('lazy',);\n");
     expect(importSpecifiers(file)).toEqual(['@forbidden/sdk', 'lazy']);
+  });
+});
+
+describe('package specifiers', () => {
+  it('matches the exact package name and its deep imports, not packages that only share the prefix', () => {
+    expect(isPackageSpecifier('graphql', 'graphql')).toBe(true);
+    expect(isPackageSpecifier('graphql/language/index.js', 'graphql')).toBe(true);
+    expect(isPackageSpecifier('graphql-yoga', 'graphql')).toBe(false);
+    expect(isPackageSpecifier('graphql-tag', 'graphql')).toBe(false);
   });
 });
 

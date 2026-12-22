@@ -55,6 +55,11 @@ export function importSpecifiers(file: string): string[] {
   return importSpecifiersFromSource(readFileSync(file, 'utf8'));
 }
 
+/** True for the package itself and its deep imports, not for packages that only share the prefix. */
+export function isPackageSpecifier(specifier: string, packageName: string): boolean {
+  return specifier === packageName || specifier.startsWith(`${packageName}/`);
+}
+
 export function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const path = join(dir, entry);
