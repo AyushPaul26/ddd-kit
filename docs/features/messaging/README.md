@@ -140,8 +140,9 @@ RFC 9457 [Problem Details](../../glossary.md) body; unregistered codes answer 50
   shipped — `IBusMiddleware` on the three buses (issue #23), the execution context above (issue #24) and the
   context from incoming headers (issue #44): `executionContextFromHeaders` (`src/transport/context/execution-context-headers.ts`)
   reads `x-correlation-id` and the W3C `traceparent` into the context and returns the correlation id to set on
-  the response. What stays planned: the user and the tenant from the auth ports of ADR-0020 (issue #43) and
-  client correlation headers (issue #49).
+  the response, and the client headers (issue #49): `withClientHeaders` (`src/presentation/headers/client-headers.ts`)
+  adds `x-correlation-id` and `Idempotency-Key` to front end requests. What stays planned: the user and the
+  tenant from the auth ports of ADR-0020 (issue #43).
 - **Cross-process delivery, ordering guarantees**: the in-memory buses run in one process; those belong
   to the adapters an application writes ([ADR-0002](../../decisions/0002-buses-are-application-ports-with-in-memory-adapters.md)).
   Retries and reliable delivery are no longer on that list: [ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)
