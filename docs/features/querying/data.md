@@ -94,7 +94,7 @@ the constructors and in `toPageViewModel` (`src/domain/querying/criteria/criteri
 | `IFilter.operator` | `FilterOperator` | How the value is compared | see **Operators** below | caller, or `parseCriteria` |
 | `IFilter.value` | `FilterValue` | `string \| number \| boolean \| Date \| null \| readonly (string \| number)[]` | an array only with `in`; `null` matches only `eq` | caller, or `parseCriteria` with `fieldTypes` |
 | `ISort.field` | `string` | Field to sort on, dotted paths allowed | must be in the `FilterFieldRegistry` when it comes from a query string | caller, or `parseCriteria` from `sort=` |
-| `ISort.direction` | `SortDirection` | `'asc'` or `'desc'` (`SORT_DIRECTIONS`) | only those two | caller, or `parseCriteria` (`-` prefix means `desc`) |
+| `ISort.direction` | `SortDirection` | `'asc'` or `'desc'` (`SORT_DIRECTION`) | only those two | caller, or `parseCriteria` (`-` prefix means `desc`) |
 | `IPagination.page` | `number` | 1-based page number | positive integer; `1` when only `pageSize` is given | caller, or `parseCriteria` |
 | `IPagination.pageSize` | `number` | Items per page | positive integer, at most `maxPageSize` when the context sets one | caller, or `parseCriteria` (`defaultPageSize` when absent) |
 | `PaginatedResult.items` | `readonly T[]` | The page's read models; a frozen copy, never the input array | — | `applyCriteria` |
@@ -105,8 +105,8 @@ the constructors and in `toPageViewModel` (`src/domain/querying/criteria/criteri
 
 ### Operators
 
-`FILTER_OPERATORS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'contains']`
-(`src/domain/querying/filter/filter-operator.ts`). Semantics in `applyCriteria`'s `matches`
+`FILTER_OPERATOR = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'contains']`
+(`src/domain/querying/filter/filter-operator.constants.ts`). Semantics in `applyCriteria`'s `matches`
 (`src/infrastructure/querying/apply-criteria.ts`):
 
 | Operator | Matches | Notes |

@@ -8,7 +8,7 @@ sources:
   - src/infrastructure/clock/**
   - src/infrastructure/persistence/**
   - src/transport/**
-  - src/presentation/state/request-state.ts
+  - src/presentation/state/request-state.constants.ts
 verified: 4794b3d
 status: current
 ---
@@ -37,9 +37,9 @@ Terms as the kit uses them. Other documents link here instead of redefining them
 | Term | Meaning | Not to be confused with | In code |
 |---|---|---|---|
 | Criteria | Immutable description of a search: filters, sorts and pagination | Query (a message) | `src/domain/querying/criteria/criteria.ts:Criteria` |
-| Filter | One condition: field, operator (`FILTER_OPERATORS`) and value | Filter field registry | `src/domain/querying/filter/filter.ts` |
+| Filter | One condition: field, operator (`FILTER_OPERATOR`) and value | Filter field registry | `src/domain/querying/filter/filter.ts` |
 | Filter field registry | Per-context whitelist of filterable fields and their allowed operators | Filter | `src/domain/querying/filter-field-registry/filter-field-registry.ts:FilterFieldRegistry` |
-| Sort | Field plus direction (`SORT_DIRECTIONS`) | — | `src/domain/querying/sort/sort.ts` |
+| Sort | Field plus direction (`SORT_DIRECTION`) | — | `src/domain/querying/sort/sort.ts` |
 | Pagination | 1-based `page` and `pageSize` | Page view model | `src/domain/querying/pagination/pagination.ts` |
 | Paginated result | One page of items plus the total count | Page view model (frontend shape) | `src/domain/querying/paginated-result.ts:PaginatedResult` |
 | Bracket notation | How a `Criteria` travels in a query string: `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` ([ADR-0008](decisions/0008-criteria-in-the-query-string-uses-brackets.md)) | — | `src/transport/querying/parse-criteria.ts:parseCriteria`, `src/presentation/querying/criteria-to-query-string.ts:criteriaToQueryString` |
@@ -77,4 +77,4 @@ Terms as the kit uses them. Other documents link here instead of redefining them
 | Error status registry | Per-context map from exception `code` to HTTP status; unregistered codes answer 500 ([ADR-0006](decisions/0006-http-status-comes-from-a-per-context-registry.md)) | — | `src/transport/errors/error-status-registry.ts:ErrorStatusRegistry` |
 | Request issue | One problem in a request: `detail` plus a JSON `pointer` or a query `parameter` | — | `src/transport/errors/invalid-request.exception.ts` |
 | Standard Schema | Validator interface shared by Zod, Valibot, ArkType and others; the kit copies its types and has no runtime dependency on any validator | — | `src/transport/validation/standard-schema.ts` |
-| Request state | One request's state for a UI: `idle`, `loading`, `success` or `error` | — | `src/presentation/state/request-state.ts:RequestState` |
+| Request state | One request's state for a UI: `idle`, `loading`, `success` or `error` | — | `src/presentation/state/request-state.constants.ts:RequestState` |

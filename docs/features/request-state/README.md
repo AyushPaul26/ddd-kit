@@ -2,7 +2,7 @@
 title: Request state — components
 owner: Javier Plaza Sisqués
 sources:
-  - src/presentation/state/request-state.ts
+  - src/presentation/state/request-state.constants.ts
   - src/presentation/errors/problem-details-error.ts
 verified: 4794b3d
 status: current
@@ -20,7 +20,7 @@ export type RequestState<TData, TError = ProblemDetailsError> =
   | { readonly status: 'error'; readonly error: TError };
 ```
 
-(`src/presentation/state/request-state.ts`.) Narrow on `status` to read `data` or `error`; the default `TError` is `ProblemDetailsError` from `src/presentation/errors/problem-details-error.ts`. The `RequestState` object builds frozen states: `idle()`, `loading()`, `success(data)`, `failure(error)` (`src/presentation/state/request-state.spec.ts`, "freezes each state").
+(`src/presentation/state/request-state.constants.ts`.) Narrow on `status` to read `data` or `error`; the default `TError` is `ProblemDetailsError` from `src/presentation/errors/problem-details-error.ts`. The `REQUEST_STATE` object builds frozen states: `idle()`, `loading()`, `success(data)`, `failure(error)` (`src/presentation/state/request-state.constants.spec.ts`, "freezes each state").
 
 The state machine, transitions and findings are in [States](states.md).
 

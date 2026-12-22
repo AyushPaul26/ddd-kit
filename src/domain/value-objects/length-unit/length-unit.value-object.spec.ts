@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { InvalidEnumException } from '../enum/invalid-enum.exception.js';
 import { InvalidLengthUnitException } from './invalid-length-unit.exception.js';
-import { LENGTH_UNITS, LengthUnitValueObject } from './length-unit.value-object.js';
+import { LENGTH_UNITS } from './length-units.constants.js';
+import { LengthUnitValueObject } from './length-unit.value-object.js';
 
 describe('LengthUnitValueObject', () => {
   it('exposes the five length units of nestjs-kit', () => {

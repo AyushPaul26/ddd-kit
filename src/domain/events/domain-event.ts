@@ -1,4 +1,5 @@
 import { generateUuidV7 } from '../value-objects/uuid/generate-uuid-v7.js';
+import { DEFAULT_EVENT_SCHEMA_VERSION } from './default-event-schema-version.constants.js';
 
 /** Envelope fields carried by every domain event. */
 export interface IEventMetadata {
@@ -29,8 +30,6 @@ export interface IEventMetadataInput {
   correlationId?: string;
   causationId?: string | null;
 }
-
-export const DEFAULT_EVENT_SCHEMA_VERSION = 1;
 
 function randomUuid(): string {
   const runtimeCrypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;

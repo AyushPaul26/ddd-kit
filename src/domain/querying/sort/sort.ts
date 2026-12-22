@@ -1,4 +1,4 @@
-import type { SortDirection } from './sort-direction.js';
+import type { SortDirection } from './sort-direction.constants.js';
 
 export interface ISort {
   readonly field: string;

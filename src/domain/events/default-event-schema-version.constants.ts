@@ -1,0 +1,1 @@
+export const DEFAULT_EVENT_SCHEMA_VERSION = 1;

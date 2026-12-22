@@ -1,7 +1,5 @@
 import { generateUuidV7 } from '../../domain/value-objects/uuid/generate-uuid-v7.js';
-
-/** Default version of an integration event contract. */
-export const DEFAULT_INTEGRATION_EVENT_VERSION = 1;
+import { DEFAULT_INTEGRATION_EVENT_VERSION } from './default-integration-event-version.constants.js';
 
 /**
  * Public, versioned contract that crosses bounded contexts ([ADR-0016](../../../docs/decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)):

@@ -112,7 +112,7 @@ flowchart TB
     filters -->|no| skip["ignored, other parameters are not a criteria"]
     filters -->|yes| shape{"matches filter[field][operator] ?"}
     shape -->|no| i1["issue: expected filter[field][operator]"]
-    shape -->|yes| op{"operator in FILTER_OPERATORS ?"}
+    shape -->|yes| op{"operator in FILTER_OPERATOR ?"}
     op -->|no| i2["issue: unknown operator"]
     op -->|yes| type{"value converts by fieldTypes ?"}
     type -->|no| i3["issue: value is not a number, true/false, or a date"]

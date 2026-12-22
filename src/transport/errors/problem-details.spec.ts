@@ -27,7 +27,8 @@ import { InvalidUuidException } from '../../domain/value-objects/uuid/invalid-uu
 import { InvalidVectorException } from '../../domain/value-objects/vector/invalid-vector.exception.js';
 import { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException } from './invalid-request.exception.js';
-import { PROBLEM_JSON_MEDIA_TYPE, toProblemDetails } from './problem-details.js';
+import { PROBLEM_JSON_MEDIA_TYPE } from './problem-json-media-type.constants.js';
+import { toProblemDetails } from './problem-details.js';
 
 class OrderNotFoundException extends ApplicationException<typeof OrderNotFoundException.CODE> {
   static readonly CODE = 'ORDER_NOT_FOUND';

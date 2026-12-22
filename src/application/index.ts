@@ -5,6 +5,7 @@ export * from './clock/clock.js';
 export * from './commands/command.js';
 export * from './commands/command-bus.js';
 export * from './commands/command-handler.js';
+export * from './events/default-integration-event-version.constants.js';
 export * from './events/event-bus.js';
 export * from './events/domain-event-translator.js';
 export * from './events/event-handler.js';

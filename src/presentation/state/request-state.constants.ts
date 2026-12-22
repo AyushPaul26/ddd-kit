@@ -11,7 +11,7 @@ export type RequestState<TData, TError = ProblemDetailsError> =
   | { readonly status: 'error'; readonly error: TError };
 
 /** Builds frozen request states. */
-export const RequestState = {
+export const REQUEST_STATE = {
   idle: (): RequestState<never, never> => Object.freeze({ status: 'idle' }),
   loading: (): RequestState<never, never> => Object.freeze({ status: 'loading' }),
   success: <TData>(data: TData): RequestState<TData, never> => Object.freeze({ status: 'success', data }),

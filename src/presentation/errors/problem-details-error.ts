@@ -1,12 +1,11 @@
+import { UNKNOWN_ERROR_CODE } from './unknown-error-code.constants.js';
+
 /** One problem of an invalid request, as `transport` writes it in the `errors` member. */
 export interface IProblemIssue {
   readonly detail: string;
   readonly pointer?: string;
   readonly parameter?: string;
 }
-
-/** Code given to a response whose body is not problem details. */
-export const UNKNOWN_ERROR_CODE = 'UNKNOWN_ERROR';
 
 type Body = Readonly<Record<string, unknown>>;
 

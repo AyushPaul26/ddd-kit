@@ -1,9 +1,9 @@
 import { Criteria } from '../domain/querying/criteria/criteria.js';
 import type { IFilter } from '../domain/querying/filter/filter.js';
-import { FILTER_OPERATORS, type FilterOperator } from '../domain/querying/filter/filter-operator.js';
+import { FILTER_OPERATOR, type FilterOperator } from '../domain/querying/filter/filter-operator.constants.js';
 import type { FilterValue } from '../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../domain/querying/pagination/pagination.js';
-import { SORT_DIRECTIONS, type SortDirection } from '../domain/querying/sort/sort-direction.js';
+import { SORT_DIRECTION, type SortDirection } from '../domain/querying/sort/sort-direction.constants.js';
 import type { ISort } from '../domain/querying/sort/sort.js';
 import { InvalidRequestException, type IRequestIssue } from '../transport/errors/invalid-request.exception.js';
 import { toPagination, type IGraphQLPaginationInput } from './pagination-input.js';
@@ -11,7 +11,7 @@ import { toPagination, type IGraphQLPaginationInput } from './pagination-input.j
 /** A filter argument of a GraphQL query: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */
 export interface IGraphQLFilterInput {
   readonly field: string;
-  /** One of `FILTER_OPERATORS`. Checked at runtime, because arguments arrive from the wire. */
+  /** One of `FILTER_OPERATOR`. Checked at runtime, because arguments arrive from the wire. */
   readonly operator: string;
   readonly value: FilterValue;
 }
@@ -19,7 +19,7 @@ export interface IGraphQLFilterInput {
 /** A sort argument of a GraphQL query. */
 export interface IGraphQLSortInput {
   readonly field: string;
-  /** One of `SORT_DIRECTIONS`. Checked at runtime, because arguments arrive from the wire. */
+  /** One of `SORT_DIRECTION`. Checked at runtime, because arguments arrive from the wire. */
   readonly direction: string;
 }
 
@@ -42,7 +42,7 @@ export function toCriteria(input: IGraphQLCriteriaInput): Criteria {
   const issues: IRequestIssue[] = [];
   const filters = (input.filters ?? []).flatMap((filter, index) => {
     const parameter = `filters[${index}]`;
-    if (!(FILTER_OPERATORS as readonly string[]).includes(filter.operator)) {
+    if (!(FILTER_OPERATOR as readonly string[]).includes(filter.operator)) {
       issues.push({ parameter: `${parameter}.operator`, detail: `unknown operator "${filter.operator}"` });
       return [];
     }
@@ -58,7 +58,7 @@ export function toCriteria(input: IGraphQLCriteriaInput): Criteria {
     return [typed];
   });
   const sorts = (input.sorts ?? []).flatMap((sort, index) => {
-    if (!(SORT_DIRECTIONS as readonly string[]).includes(sort.direction)) {
+    if (!(SORT_DIRECTION as readonly string[]).includes(sort.direction)) {
       issues.push({ parameter: `sorts[${index}].direction`, detail: `unknown direction "${sort.direction}"` });
       return [];
     }

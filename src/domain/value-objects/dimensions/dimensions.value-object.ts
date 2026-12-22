@@ -1,4 +1,4 @@
-import { LENGTH_UNITS, type LengthUnit } from '../length-unit/length-unit.value-object.js';
+import { LENGTH_UNITS, type LengthUnit } from '../length-unit/length-units.constants.js';
 import { ValueObject } from '../value-object.js';
 import { InvalidDimensionsException } from './invalid-dimensions.exception.js';
 

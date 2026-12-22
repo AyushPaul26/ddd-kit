@@ -2,11 +2,7 @@ import { ApplicationException } from '../../application/exceptions/application.e
 import { DomainException } from '../../domain/value-objects/domain.exception.js';
 import type { ErrorStatusRegistry } from './error-status-registry.js';
 import { InvalidRequestException, type IRequestIssue } from './invalid-request.exception.js';
-
-export const PROBLEM_JSON_MEDIA_TYPE = 'application/problem+json';
-
-/** Code of anything thrown that is not a `DomainException` or an `ApplicationException`. */
-export const INTERNAL_ERROR_CODE = 'INTERNAL_ERROR';
+import { INTERNAL_ERROR_CODE } from './internal-error-code.constants.js';
 
 const HIDDEN_DETAIL = 'An unexpected error occurred.';
 

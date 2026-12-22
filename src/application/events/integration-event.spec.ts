@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_INTEGRATION_EVENT_VERSION } from './default-integration-event-version.constants.js';
 import {
-  DEFAULT_INTEGRATION_EVENT_VERSION,
   generateIntegrationEvent,
   type IIntegrationEventInput,
   type IntegrationEvent,

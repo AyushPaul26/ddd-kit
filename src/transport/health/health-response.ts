@@ -1,9 +1,7 @@
 import type { IHealthReport } from '../../application/health/health-aggregator.js';
 import type { HealthStatus, IHealthResult } from '../../application/health/health.js';
-
-/** HTTP status of a health response: 200 when healthy, 503 when not. */
-export const HEALTHY_STATUS = 200;
-export const UNHEALTHY_STATUS = 503;
+import { HEALTHY_STATUS } from './healthy-status.constants.js';
+import { UNHEALTHY_STATUS } from './unhealthy-status.constants.js';
 
 /** Liveness body: the overall `status` only, without any indicator detail. */
 export interface ILivenessBody {

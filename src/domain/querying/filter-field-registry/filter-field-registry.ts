@@ -1,5 +1,5 @@
 import type { Criteria } from '../criteria/criteria.js';
-import type { FilterOperator } from '../filter/filter-operator.js';
+import type { FilterOperator } from '../filter/filter-operator.constants.js';
 import { InvalidFilterFieldException } from './invalid-filter-field.exception.js';
 
 /** Whitelist of the fields a context lets callers filter and sort on, with the operators each accepts. */

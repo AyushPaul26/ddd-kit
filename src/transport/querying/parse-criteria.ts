@@ -2,7 +2,7 @@ import { Criteria } from '../../domain/querying/criteria/criteria.js';
 import type { FilterFieldRegistry } from '../../domain/querying/filter-field-registry/filter-field-registry.js';
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import type { IFilter } from '../../domain/querying/filter/filter.js';
-import { FILTER_OPERATORS, type FilterOperator } from '../../domain/querying/filter/filter-operator.js';
+import { FILTER_OPERATOR, type FilterOperator } from '../../domain/querying/filter/filter-operator.constants.js';
 import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
 import type { IPagination } from '../../domain/querying/pagination/pagination.js';
 import type { ISort } from '../../domain/querying/sort/sort.js';
@@ -80,7 +80,7 @@ export function parseCriteria(query: string | URLSearchParams, options: IParseCr
       continue;
     }
     const [, field = '', operator = ''] = match;
-    if (!(FILTER_OPERATORS as readonly string[]).includes(operator)) {
+    if (!(FILTER_OPERATOR as readonly string[]).includes(operator)) {
       issues.push({ parameter, detail: `unknown operator "${operator}"` });
       continue;
     }
