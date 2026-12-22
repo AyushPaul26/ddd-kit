@@ -39,7 +39,10 @@ export interface IRequestContext extends IExecutionContext {
  * `generateUuidV7()` (the same fallback as the bus context resolution). An absent or malformed
  * `traceparent` degrades like the rest of the transport layer and never throws; the lookup is
  * case-insensitive, list values take their first entry, and empty values count as missing.
- * The remaining fields stay null until the auth ports of ADR-0020 exist.
+ * `userId` and `tenantId` stay null here; `IAuthenticator` (the auth port of ADR-0020) resolves
+ * the principal, `toAuthContext` takes both ids from it, and both can stay null. `causationId`
+ * stays null because the request is not caused by another message; the bus fills it with the id
+ * of the message that caused a dispatch.
  */
 export function executionContextFromHeaders(headers: RequestHeaders): IRequestContext {
   const correlationId =

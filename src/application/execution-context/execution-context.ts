@@ -1,7 +1,8 @@
 /**
  * The context that travels with a handled message: which operation it belongs to, what caused
- * it, and who and for which tenant it runs. User and tenant are nullable ids until the auth
- * ports of ADR-0020 exist (milestone 7); the ADR allows them to come from the application.
+ * it, and who and for which tenant it runs. User and tenant are nullable ids: `IAuthenticator`
+ * (the auth port of ADR-0020) resolves the principal and `toAuthContext` takes both ids from it;
+ * both can stay null. The ADR allows them to come from the application.
  */
 export interface IExecutionContext {
   /** Groups every message and event produced by one business operation. */
