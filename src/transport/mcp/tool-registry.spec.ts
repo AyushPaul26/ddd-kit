@@ -6,6 +6,7 @@ import type { ICommandBus } from '../../application/commands/command-bus.js';
 import type { QueryResult } from '../../application/queries/query.js';
 import { Query } from '../../application/queries/query.js';
 import type { IQueryBus } from '../../application/queries/query-bus.js';
+import type { IMcpTool } from './tool-registry.js';
 import { McpToolRegistry } from './tool-registry.js';
 
 class PlaceOrder extends Command<string> {
@@ -133,6 +134,31 @@ describe('McpToolRegistry', () => {
     });
 
     await expect(registry.dispatch('place-order', { sku: 'book' })).resolves.toBe('order:order-1');
+  });
+
+  it('calls the serializer of a class-based tool on the tool instance', async () => {
+    class OrderTool implements IMcpTool<string> {
+      readonly name = 'place-order';
+      readonly description = 'Places an order';
+      private readonly prefix = 'order:';
+
+      createMessage(input: unknown): Command<string> {
+        return new PlaceOrder((input as { sku: string }).sku);
+      }
+
+      serializeResult(result: string): string {
+        return `${this.prefix}${result}`;
+      }
+    }
+
+    const commandBus = new StubCommandBus('order-1');
+    const registry = new McpToolRegistry(commandBus, new StubQueryBus());
+    registry.register(new OrderTool());
+
+    const serialized = await registry.dispatch('place-order', { sku: 'book' });
+
+    expect(serialized).toBe('order:order-1');
+    expect(commandBus.dispatched).toHaveLength(1);
   });
 
   it('lists the registered tools with their name and description, in registration order', () => {

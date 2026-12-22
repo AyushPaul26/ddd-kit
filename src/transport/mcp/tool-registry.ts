@@ -59,7 +59,7 @@ export class McpToolRegistry {
     if (this.tools.has(tool.name)) {
       throw new Error(`McpToolRegistry: a tool named "${tool.name}" is already registered`);
     }
-    const serializeResult = tool.serializeResult;
+    const serializeResult = tool.serializeResult?.bind(tool);
     this.tools.set(tool.name, {
       description: tool.description,
       createMessage: (input: unknown) => tool.createMessage(input),
