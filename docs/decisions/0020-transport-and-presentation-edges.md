@@ -21,5 +21,6 @@
 ## Consequences
 
 - An `IAuthenticator` reports a rejected token with the kit's `UnauthenticatedException`, registered as 401. Any other rejection is an operational failure and answers 500 unless its code is registered. The caller that reads the token throws the same exception when the request has none, or runs the request as anonymous if the operation allows it ([#132](https://github.com/JSisques/ddd-kit/issues/132)).
+- An `IAuthorizer` check with a null `tenantId` checks only the permissions the user holds outside any tenant; it never means "any tenant", so a permission held only inside some tenant resolves false, and a caller that loses the tenant is denied it ([#133](https://github.com/JSisques/ddd-kit/issues/133)).
 - The application's framework still sends the responses ([ADR-0005](0005-errors-are-rfc-9457-problem-details.md)).
 - GraphQL on the server side is in [ADR-0021](0021-graphql-and-mcp-ship-as-subpaths-with-optional-peers.md).
