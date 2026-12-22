@@ -70,7 +70,6 @@ sequenceDiagram
 
 A `Criteria` can be valid and still not survive the round trip:
 
-- An `in` filter with an empty list writes nothing, so the filter is lost and the list is no longer restricted.
 - Two `in` filters on one field are read back as one, so "both must match" becomes "either matches".
 - `parseCriteria` rejects two filters with the same field and another operator as given more than once.
 
@@ -80,6 +79,7 @@ Invalid input on this side raises a native `TypeError`, not a kit exception:
 |---|---|
 | `value === null` on any filter | `Filter on "<field>": null cannot be written in a query string` |
 | `operator === 'in'` with a non-array value | `Filter on "<field>": in needs a list of values` |
+| `operator === 'in'` with an empty list | `Filter on "<field>": an empty list cannot be written in a query string` |
 | a filter other than `in` with an array value | `Filter on "<field>": only in takes a list of values` |
 
 > Inferred: these are programming errors in the caller, not user input, so the kit throws instead of defining an

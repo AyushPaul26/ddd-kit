@@ -46,4 +46,12 @@ describe('criteriaToQueryString', () => {
 
     expect(() => criteriaToQueryString(criteria)).toThrow(TypeError);
   });
+
+  it('refuses an empty in list instead of dropping the filter', () => {
+    const criteria = new Criteria().addFilter({ field: 'status', operator: 'in', value: [] });
+
+    expect(() => criteriaToQueryString(criteria)).toThrow(
+      new TypeError('Filter on "status": an empty list cannot be written in a query string'),
+    );
+  });
 });

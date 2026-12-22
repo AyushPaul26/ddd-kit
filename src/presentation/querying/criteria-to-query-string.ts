@@ -7,6 +7,9 @@ const filterValues = ({ field, operator, value }: IFilter): readonly (string | n
   if (value === null) throw new TypeError(`Filter on "${field}": null cannot be written in a query string`);
   if (operator === 'in') {
     if (!Array.isArray(value)) throw new TypeError(`Filter on "${field}": in needs a list of values`);
+    if (value.length === 0) {
+      throw new TypeError(`Filter on "${field}": an empty list cannot be written in a query string`);
+    }
     return value;
   }
   if (Array.isArray(value)) throw new TypeError(`Filter on "${field}": only in takes a list of values`);
@@ -19,8 +22,8 @@ const writeValue = (value: string | number | boolean | Date): string =>
 /**
  * Writes a `Criteria` as a query string without the leading `?` (ADR-0008):
  * `filter[<field>][<operator>]=<value>` (repeated for each value of `in`), `sort=-createdAt,name`,
- * `page` and `pageSize`. Dates are written as ISO 8601. Throws `TypeError` for a null value,
- * which the format cannot express.
+ * `page` and `pageSize`. Dates are written as ISO 8601. Throws `TypeError` for a null value or an
+ * empty `in` list, which the format cannot express.
  */
 export function criteriaToQueryString(criteria: Criteria): string {
   const parts = criteria.filters.flatMap((filter) =>
