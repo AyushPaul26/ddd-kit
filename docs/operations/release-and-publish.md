@@ -6,7 +6,7 @@ sources:
   - release-please-config.json
   - .release-please-manifest.json
   - package.json
-verified: 4794b3d
+verified: 6408c30
 status: current
 ---
 
@@ -41,7 +41,7 @@ sequenceDiagram
 
 ## Release
 
-1. Every push to `main` runs `.github/workflows/release-please.yml` (`googleapis/release-please-action@v4`). It keeps a release PR open with the next version and the `CHANGELOG.md` entry.
+1. Every push to `main` runs `.github/workflows/release-please.yml` (`googleapis/release-please-action@v5`). It keeps a release PR open with the next version and the `CHANGELOG.md` entry.
 2. Configuration: `release-please-config.json` (`release-type: node`, `bump-minor-pre-major: false`, tags without component, e.g. `v0.1.0`) and `.release-please-manifest.json` (current version `0.1.0`).
 3. The workflow uses the `RELEASE_PLEASE_TOKEN` secret instead of `GITHUB_TOKEN`, because a release created with `GITHUB_TOKEN` would not trigger `publish.yml`.
 4. Merging the release PR creates the tag and the GitHub release.
@@ -49,7 +49,7 @@ sequenceDiagram
 ## Publish
 
 1. A published release triggers `.github/workflows/publish.yml`; it can also be run by hand (`workflow_dispatch`) with a `tag` input such as `v0.1.0`.
-2. It checks out that tag, installs npm latest (trusted publishing needs npm >= 11.5.1), runs `pnpm install --frozen-lockfile` and `pnpm check`.
+2. It checks out that tag, sets up Node 26, installs npm latest (trusted publishing needs npm >= 11.5.1), runs `pnpm install --frozen-lockfile` and `pnpm check`.
 3. If `name@version` from `package.json` is already on npm, it skips; otherwise it runs `npm publish --access public`. Authentication is OIDC (`id-token: write`); the npm trusted publisher must point to `publish.yml` by that exact file name.
 4. `concurrency: publish` without cancellation: two publish runs never overlap.
 

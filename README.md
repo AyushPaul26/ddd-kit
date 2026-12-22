@@ -15,9 +15,9 @@ The kit defines how to work: the contracts, base classes and conventions of ever
 | Aggregates | `AggregateRoot` (extends `Entity`; event buffer, optimistic-locking version), `Builder`, `IBuilderFactory` |
 | Entities | `Entity` (identity, null-safe equality by id) |
 | Events | `DomainEvent`, `IEventMetadata`, `IEventMetadataInput`, `generateEventMetadata` (the envelope: `eventId` UUID v7, aggregate id, type and version, `occurredAt` from the caller) |
-| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject`, `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject` |
+| Value objects | `ValueObject`, `StringValueObject`, `NumberValueObject`, `BooleanValueObject`, `DateValueObject`, `EnumValueObject`, `UuidValueObject`, `generateUuidV7`, `EmailValueObject`, `UrlValueObject`, `SlugValueObject`, `LocaleValueObject`, `TimezoneValueObject`, `IpValueObject`, `PhoneValueObject`, `PhoneCodeValueObject`, `FilenameValueObject`, `MimeTypeValueObject`, `LengthUnitValueObject`, `NumericRangeValueObject`, `DimensionsValueObject`, `VectorValueObject`, `ColorValueObject`, `HexValueObject`, `JsonValueObject` |
 | Exceptions | `DomainException`, `FieldIsRequiredException` and one `Invalid*Exception` per value object |
-| Querying | `Criteria`, `IFilter`, `FilterOperator` (`FILTER_OPERATORS`), `ISort`, `SortDirection` (`SORT_DIRECTIONS`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
+| Querying | `Criteria`, `IFilter`, `FilterOperator` (`FILTER_OPERATOR`), `ISort`, `SortDirection` (`SORT_DIRECTION`), `IPagination`, `PaginatedResult`, `FilterFieldRegistry` |
 | Repositories | `IReadRepository` (returns read models), `IWriteRepository` (`save`, `findById`, `delete`), `VersionConflictException` (a stale save) |
 
 Every exception declares its code once as `static readonly CODE` and passes it as the `DomainException<TCode>` type argument, so `error.code` is typed as that literal. Compare against the class constant instead of a string:

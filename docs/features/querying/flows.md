@@ -3,12 +3,14 @@ title: Querying — flows
 owner: Javier Plaza Sisqués
 sources:
   - src/transport/querying/parse-criteria.ts
+  - src/transport/graphql/criteria-input.ts
+  - src/transport/graphql/pagination-input.ts
   - src/infrastructure/querying/apply-criteria.ts
   - src/infrastructure/repositories/in-memory-read-repository.ts
   - src/domain/querying/filter-field-registry/**
   - src/presentation/querying/**
   - tests/contracts/criteria-query-string.spec.ts
-verified: 4794b3d
+verified: 6408c30
 status: current
 ---
 
@@ -66,6 +68,12 @@ sequenceDiagram
 2. One `sort=` parameter joining the sorts with `,`, `-` prefixed for `desc`, field names encoded.
 3. `page=` and `pageSize=` when `criteria.pagination` is not `null`. No leading `?`.
 
+A `Criteria` can be valid and still not survive the round trip:
+
+- An `in` filter with an empty list writes nothing, so the filter is lost and the list is no longer restricted.
+- Two `in` filters on one field are read back as one, so "both must match" becomes "either matches".
+- `parseCriteria` rejects two filters with the same field and another operator as given more than once.
+
 Invalid input on this side raises a native `TypeError`, not a kit exception:
 
 | Input | Error message |
@@ -98,48 +106,73 @@ flowchart LR
   passes its own `options.readField` when the context gives one.
 - Filters run before pagination, so `total` counts every match, and a page past the last one gives an empty
   `items` with the full `total`.
-- Values of different types never match in a filter, and a missing field (`undefined`) matches only `eq null`.
+- A missing field (`undefined`) matches `eq null`, and `neq` with any value other than `null`. The rest of the
+  operator and sort rules are in the [data model](data.md).
 
 ## Invalid input: reading a query string
 
 `parseCriteria` collects **every** problem and throws once, as `InvalidRequestException`
-(`INVALID_REQUEST`, HTTP 400), so the client sees all of them at once.
+(`INVALID_REQUEST`, see [errors](../errors/README.md)), so the client sees all of them at once.
 
 ```mermaid
 flowchart TB
-    q["query string or URLSearchParams"] --> lead["strip a leading '?'"]
+    q["query string or URLSearchParams"] --> lead["strip a leading '?' from a string"]
     lead --> filters{"parameter starts with 'filter[' ?"}
-    filters -->|no| skip["ignored, other parameters are not a criteria"]
+    filters -->|no| rest["check sort, then page and pageSize"]
     filters -->|yes| shape{"matches filter[field][operator] ?"}
     shape -->|no| i1["issue: expected filter[field][operator]"]
     shape -->|yes| op{"operator in FILTER_OPERATOR ?"}
     op -->|no| i2["issue: unknown operator"]
-    op -->|yes| type{"value converts by fieldTypes ?"}
-    type -->|no| i3["issue: value is not a number, true/false, or a date"]
-    type -->|yes| shape2{"repeated key? in or not?"}
-    shape2 -->|repeated, not in| i4["issue: given more than once"]
-    shape2 -->|"in on boolean or date field"| i5["issue: in only accepts string or number fields"]
-    shape2 -->|ok| reg{"FilterFieldRegistry allows field and operator?"}
-    reg -->|no| i6["issue: Invalid filter field: unknown field / operator not allowed"]
-    i1 --> throw
-    i2 --> throw
-    i3 --> throw
-    i4 --> throw
-    i5 --> throw
-    i6 --> throw
-    sortbad["sort given twice, empty field, unknown field"] --> throw
-    pagebad["page/pageSize not a positive integer, page without pageSize, pageSize over maxPageSize"] --> throw
-    throw["throw InvalidRequestException with one issue per parameter"]
-    reg -->|yes| ok["return Criteria"]
+    op -->|yes| rep{"repeated key without in, or in on boolean or date?"}
+    rep -->|yes| i3["issue"]
+    rep -->|no| type{"values convert by fieldTypes ?"}
+    type -->|no| i4["issue: not a number, true or false, or a date"]
+    type -->|yes| reg{"registry allows field and operator?"}
+    reg -->|no| i5["issue: Invalid filter field"]
+    reg -->|yes| keep["keep the filter"]
+    keep --> rest
+    i1 --> rest
+    i2 --> rest
+    i3 --> rest
+    i4 --> rest
+    i5 --> rest
+    rest --> any{"any issue?"}
+    any -->|yes| throw["throw InvalidRequestException"]
+    any -->|no| done["return Criteria"]
 ```
 
-Order of the issues follows the code: filters first (in `URLSearchParams` order), then `sort`, then `page` and
-`pageSize`. A `sort` given twice is reported once and the sorts are dropped; the same happens for the
-pagination parameters.
+Issues come in this order: malformed keys and unknown operators, then the other filter problems, then
+`sort`, then `page` and `pageSize`. `sort` given twice, or with an empty field, is one issue. A repeated
+`page` or `pageSize` is not detected: the first value is used.
 
 Grounded in `src/transport/querying/parse-criteria.ts` and its spec
 `src/transport/querying/parse-criteria.spec.ts`. `transport` must receive the raw query string or
 `URLSearchParams`, never an object a framework already parsed with its own bracket rules (ADR-0008).
+
+## Criteria from GraphQL arguments
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Res as Application resolver
+    participant TC as toCriteria
+    participant TP as toPagination
+    participant R as FilterFieldRegistry
+    participant RR as IReadRepository
+    Res->>TC: filters, sorts, pagination
+    TC->>TP: pagination
+    TP-->>TC: IPagination, null or InvalidRequestException
+    alt any wrong argument
+        TC-->>Res: throws InvalidRequestException
+    else all arguments valid
+        TC-->>Res: Criteria, fields unchecked
+        Res->>R: assertAllowed(criteria)
+        R-->>Res: ok, or throws InvalidFilterFieldException
+        Res->>RR: findByCriteria(criteria)
+    end
+```
+
+The argument rules are in the [data model](data.md).
 
 ## Round-trip contract
 
@@ -149,14 +182,15 @@ sequenceDiagram
     participant T as tests/contracts/criteria-query-string.spec.ts
     participant P as criteriaToQueryString (presentation)
     participant R as parseCriteria (transport)
-    T->>P: Criteria with contains, in, gte, eq and lt filters, two sorts, page 3 of 50
+    T->>P: Criteria with contains, in, gte, eq and lt filters, two sorts, page 3 with pageSize 50
     P-->>T: query string
     T->>R: parseCriteria(queryString, { fields, fieldTypes })
     R-->>T: Criteria
     T->>T: expect(parsed).toEqual(criteria)
 ```
 
-The test is the only place that keeps both sides of ADR-0008 in step, because `presentation` and `transport`
+The test does not cover the cases listed under [building the query string](#building-the-query-string-on-the-client).
+It is the only place that keeps both sides of ADR-0008 in step, because `presentation` and `transport`
 may not import each other (`tests/architecture/layers.spec.ts`).
 
 ## See also

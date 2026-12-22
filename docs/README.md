@@ -8,18 +8,22 @@ The code is organized by layer. The feature docs below group it by capability, s
 
 - [Run it locally](operations/local-setup.md): Node, pnpm and `pnpm check`
 - [Glossary](glossary.md): the terms every other document uses
-- [System context](architecture/c4-context.md) → [Layers](architecture/c4-containers.md): who uses the kit and how its five subpaths depend on each other
+- [System context](architecture/c4-context.md) → [Layers](architecture/c4-containers.md): who uses the kit and how its five layers and two protocol subpaths depend on each other
 
 ## Features
 
 | Feature | What it does |
 |---|---|
-| [aggregates-and-events](features/aggregates-and-events/README.md) | `Entity`, `AggregateRoot`, domain events and their envelope, the clock, builders, repository ports, the persistence mapper, the unit of work, the event store, the snapshots and the in-memory write repository |
-| [value-objects](features/value-objects/README.md) | `ValueObject`, its primitive subclasses and the web and file value objects, with their exceptions |
-| [messaging](features/messaging/README.md) | Commands, queries, events, their handlers and buses, and the in-memory buses |
-| [querying](features/querying/README.md) | `Criteria`, `applyCriteria`, the query-string format and the page view model |
-| [errors](features/errors/README.md) | Typed exceptions, Problem Details on the server and `ProblemDetailsError` on the client |
+| [aggregates-and-events](features/aggregates-and-events/README.md) | Entities, aggregates (state-stored and event-sourced), domain events, repositories, the unit of work, the event store, snapshots and projections |
+| [value-objects](features/value-objects/README.md) | `ValueObject`, its primitive, web and file, number and measure, and format subclasses, with their exceptions |
+| [messaging](features/messaging/README.md) | Commands, queries and events with their buses, the execution context, integration events with the outbox and inbox, and the auth, header and idempotency pieces at the edges |
+| [querying](features/querying/README.md) | `Criteria`, `applyCriteria`, the query-string and GraphQL inputs and the page view model |
+| [errors](features/errors/README.md) | Typed exceptions, their mapping to Problem Details, GraphQL and MCP, and how the client reads them |
 | [request-state](features/request-state/README.md) | `RequestState`, the four states of a request in a UI |
+| [resilience](features/resilience/README.md) | The circuit breaker, the timeout, the cache and the health checks |
+| [observability](features/observability/README.md) | The logger and metrics ports and the bus middleware that feeds them |
+| [graphql](features/graphql/README.md) | The `@jsisques/ddd-kit/graphql` subpath and its optional peer dependency |
+| [mcp](features/mcp/README.md) | The `@jsisques/ddd-kit/mcp` subpath: tools that dispatch commands and queries |
 
 ## Decisions
 

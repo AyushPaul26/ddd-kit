@@ -4,15 +4,19 @@ owner: Javier Plaza Sisqués
 sources:
   - src/transport/errors/**
   - src/transport/validation/**
+  - src/transport/graphql/graphql-error.ts
+  - src/transport/mcp/mcp-error.ts
+  - src/transport/mcp/server-bridge.ts
   - src/presentation/errors/**
   - tests/contracts/problem-details.spec.ts
-verified: 4794b3d
+  - tests/contracts/graphql-error.spec.ts
+verified: 6408c30
 status: current
 ---
 
 # Flows
 
-Every flow ends at the application's HTTP framework, which sends the body `toProblemDetails` built; the kit ships no HTTP server ([ADR-0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md)). There are no retries in the kit: a client may retry only what the [error catalog](../../operations/errors.md) marks as retryable.
+In the REST flows the application's HTTP framework sends the body `toProblemDetails` built; the kit ships no HTTP server ([ADR-0005](../../decisions/0005-errors-are-rfc-9457-problem-details.md)). None of the error mappings retries anything. What may be retried is in the [error catalog](../../operations/errors.md).
 
 ## Thrown exception to HTTP body to client
 
@@ -50,7 +54,7 @@ sequenceDiagram
 
 ## Validation failure
 
-`validateInput` throws before any command is dispatched, so nothing is written. It reports every schema issue, not only the first ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
+When the glue calls `validateInput` before dispatching, a failure means nothing is written. It reports every schema issue, not only the first ([ADR-0007](../../decisions/0007-input-is-validated-through-standard-schema.md)).
 
 ```mermaid
 sequenceDiagram
@@ -91,15 +95,62 @@ flowchart LR
 
 > Inferred: this is deliberate (ADR-0006: a forgotten code "shows up in its tests instead of hiding a wrong status"), not a gap. A context that wants an unregistered code to be a 400 or 422 must register it at startup.
 
+## GraphQL resolver
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as GraphQL server glue
+    participant M as toGraphQLError
+    participant C as Client
+    S->>M: toGraphQLError(caught error, registry)
+    alt GraphQLError with no foreign original error
+        M-->>S: the same error
+    else anything else
+        M-->>S: GraphQLError with code and status
+    end
+    S-->>C: errors[] in the response
+    C->>C: toProblemDetailsErrorFromGraphQL(body, responseStatus)
+```
+
+The application calls `toGraphQLError` where it catches, for example in a `formatError` hook. Queries rejected by `toCriteria` arrive as `INVALID_REQUEST` with field names such as `pagination.pageSize` (`tests/contracts/graphql-error.spec.ts`). Edge rules are in [Errors](README.md#graphql-and-mcp).
+
+## MCP tool call
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as MCP client
+    participant B as registerMcpTools handler
+    participant R as McpToolRegistry
+    C->>B: tools/call (name, arguments)
+    alt unknown tool
+        B-->>C: JSON-RPC error -32602
+    else known tool
+        B->>R: dispatch(name, arguments)
+        alt success
+            R-->>B: serialized result
+            B-->>C: text content
+        else anything thrown
+            R-->>B: error
+            B->>B: toMcpErrorResult(error, statuses)
+            B-->>C: isError true, code, status, message
+        end
+    end
+```
+
+The bridge does not log what it hides. A bus middleware sees the original error of a handler, not one thrown by the tool's `createMessage` or `serializeResult` ([ADR-0022](../../decisions/0022-mcp-tool-failures-are-results-that-hide-internals.md)).
+
 ## Client with a non-problem body
 
-`toProblemDetailsError` never fails: a body that is not an object, or has no string `code` (a proxy 502 HTML page, `{ message: 'nope' }`), becomes `UNKNOWN_ERROR` with title `Unexpected response` and the response status (`src/presentation/errors/problem-details-error.ts`). A valid problem body without a numeric `status` falls back to the response status.
+`toProblemDetailsError` turns an unexpected body into an error instead of failing: a body that is not an object, or has no string `code` (a proxy 502 HTML page, `{ message: 'nope' }`), becomes `UNKNOWN_ERROR` with title `Unexpected response` and the response status (`src/presentation/errors/problem-details-error.ts`). A valid problem body without a numeric `status` falls back to the response status.
+
+One case does throw: an issue `pointer` with invalid percent-encoding (`#/%`) makes `decodeURIComponent` raise `URIError` (`problem-details-error.ts:fieldOfPointer`). `toProblemDetails` with `validateInput` always encodes pointers, so this takes a body from another source.
 
 ## Partial failure
 
-None: `toProblemDetails` is a pure function over the thrown value and the registry, with no I/O and no state to half-write. The registry is built once at wiring time; a bad status (not an integer in 400-599) throws a `RangeError` at `register`, so it fails at start-up rather than per request.
+None: the mapping functions do no I/O and have no state to half-write. Build the registry at wiring time: a bad status (not an integer in 400-599) throws a `RangeError` at `register`, so it fails there rather than per request.
 
 ## Open questions
 
-- Where should the hidden detail of a 500 be logged? The kit ships no logging here. `TBD (owner: Javier Plaza Sisqués)`
 - Does the client retry `VERSION_CONFLICT` automatically, or is that left to each application? `TBD (owner: Javier Plaza Sisqués)`
