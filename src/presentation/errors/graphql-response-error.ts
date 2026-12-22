@@ -36,9 +36,10 @@ const readIssues = (errors: readonly unknown[]): readonly IProblemIssue[] =>
  * A conforming body is an object with a non-empty `errors` array. The first error is primary: `code`
  * comes from `extensions.code` (the kit code the server wrote) and `detail` from its `message`, which
  * the server already hid from 500 on, so it passes through as-is. `status` comes from
- * `extensions.status` when it is an integer in 400-599, else the response status. The additional
- * errors become `issues` (their `message` as `detail`, their `path` as a JSON pointer), so the form
- * grouping of `toProblemDetailsError` applies to them too. `type` and `title` follow the REST
+ * `extensions.status` when it is an integer in 400-599, else the response status. `issues` starts with
+ * `extensions.errors`, the problems of an invalid request in the form REST sends them; the additional
+ * errors follow (their `message` as `detail`, their `path` as a JSON pointer), so the form grouping of
+ * `toProblemDetailsError` applies to all of them. `type` and `title` follow the REST
  * defaults, as a GraphQL response carries no problem details document. A body that is not conforming,
  * or a primary error without a string `extensions.code`, becomes `UNKNOWN_ERROR` with the response
  * status, exactly like `toProblemDetailsError` does for a body that is not problem details.
@@ -53,12 +54,13 @@ export function toProblemDetailsErrorFromGraphQL(body: unknown, responseStatus: 
   }
   const status = extensions !== undefined && isStatus(extensions.status) ? extensions.status : responseStatus;
   const title = 'Error';
+  const requestIssues = toProblemDetailsError({ code, errors: extensions?.errors }, status).issues;
   return new ProblemDetailsError({
     type: 'about:blank',
     title,
     status,
     detail: text(primary, 'message') ?? title,
     code,
-    issues: readIssues(errors.slice(1)),
+    issues: [...requestIssues, ...readIssues(errors.slice(1))],
   });
 }

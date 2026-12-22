@@ -65,6 +65,44 @@ describe('toProblemDetailsErrorFromGraphQL', () => {
     expect(error.formErrors).toEqual([]);
   });
 
+  it('reads the errors extension of the primary error as issues, before the additional errors', () => {
+    const error = toProblemDetailsErrorFromGraphQL(
+      {
+        errors: [
+          {
+            message: 'The request is not valid: 1 problem',
+            path: ['orders'],
+            extensions: {
+              code: 'INVALID_REQUEST',
+              status: 400,
+              errors: [{ parameter: 'pagination.page', detail: '"0" is not a positive integer' }, { parameter: 'x' }, 'x'],
+            },
+          },
+          { message: 'Order not found: 42', path: ['order'] },
+        ],
+      },
+      200,
+    );
+
+    expect(error.issues).toEqual([
+      { parameter: 'pagination.page', detail: '"0" is not a positive integer' },
+      { pointer: '#/order', detail: 'Order not found: 42' },
+    ]);
+    expect(error.fieldErrors).toEqual({
+      'pagination.page': ['"0" is not a positive integer'],
+      order: ['Order not found: 42'],
+    });
+  });
+
+  it('ignores an errors extension that is not a list', () => {
+    const error = toProblemDetailsErrorFromGraphQL(
+      { errors: [{ message: 'boom', extensions: { code: 'INVALID_REQUEST', status: 400, errors: 'x' } }] },
+      400,
+    );
+
+    expect(error.issues).toEqual([]);
+  });
+
   it('ignores additional errors without a message', () => {
     const error = toProblemDetailsErrorFromGraphQL(
       {

@@ -5,6 +5,7 @@ import { ApplicationException } from '../../application/exceptions/application.e
 import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
 import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
 import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
+import { InvalidRequestException } from '../errors/invalid-request.exception.js';
 import { toGraphQLError } from './graphql-error.js';
 
 class OrderNotFoundException extends ApplicationException<typeof OrderNotFoundException.CODE> {
@@ -47,6 +48,23 @@ describe('toGraphQLError', () => {
     const error = toGraphQLError(new OrderNotFoundException(), new ErrorStatusRegistry());
     expect(error.message).toBe('An unexpected error occurred.');
     expect(error.extensions).toEqual({ code: 'ORDER_NOT_FOUND', status: 500 });
+  });
+
+  it('sends the issues of an invalid request as the errors extension', () => {
+    const issues = [
+      { parameter: 'filters[0].operator', detail: 'unknown operator "like"' },
+      { parameter: 'pagination.pageSize', detail: 'required with page' },
+    ];
+    const error = toGraphQLError(new InvalidRequestException(issues), new ErrorStatusRegistry());
+    expect(error.message).toBe('The request is not valid: 2 problems');
+    expect(error.extensions).toEqual({ code: 'INVALID_REQUEST', status: 400, errors: issues });
+  });
+
+  it('hides the issues with the message when the context maps an invalid request to 500 or more', () => {
+    const registry = new ErrorStatusRegistry({ [InvalidRequestException.CODE]: 500 });
+    const error = toGraphQLError(new InvalidRequestException([{ parameter: 'page', detail: 'required' }]), registry);
+    expect(error.message).toBe('An unexpected error occurred.');
+    expect(error.extensions).toEqual({ code: 'INVALID_REQUEST', status: 500 });
   });
 
   it('maps anything that is not a kit exception to INTERNAL_ERROR and 500', () => {
