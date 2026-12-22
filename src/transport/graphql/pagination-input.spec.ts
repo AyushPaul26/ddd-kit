@@ -70,4 +70,26 @@ describe('toPagination', () => {
       { parameter: 'pageSize', detail: '"-1" is not a positive integer' },
     ]);
   });
+
+  it('treats explicit null arguments as not given', () => {
+    expect(toPagination({ page: null, pageSize: null })).toBeNull();
+    expect(toPagination({ pageSize: null })).toBeNull();
+  });
+
+  it('defaults page 1 when page is null and only pageSize is given', () => {
+    expect(toPagination({ page: null, pageSize: 10 })).toEqual({ page: 1, pageSize: 10 });
+  });
+
+  it('rejects a null pageSize when page is given', () => {
+    let caught: unknown;
+    try {
+      toPagination({ page: 2, pageSize: null });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(InvalidRequestException);
+    const exception = caught as InvalidRequestException;
+    expect(exception.message).toBe('The request is not valid: 1 problem');
+    expect(exception.issues).toEqual([{ parameter: 'pageSize', detail: 'required with page' }]);
+  });
 });

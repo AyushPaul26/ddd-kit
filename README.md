@@ -174,11 +174,12 @@ registerMcpTools(registry, server);
 
 ## GraphQL
 
-`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak.
+`@jsisques/ddd-kit/graphql` turns the arguments of a GraphQL query into the kit's `Criteria`: filters with the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008, sorts and 1-based pagination. An explicit `null` argument counts as not given: `{ page: null }` is the same as `{}`. It also maps anything thrown to a `GraphQLError` whose `code` and `status` extensions come from the transport status registry, the GraphQL counterpart of `toProblemDetails`: below 500 the exception message is kept, from 500 on it is generic so internals do not leak.
 
-`graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
+`toCriteria` does not check which fields are allowed: that stays the caller's `FilterFieldRegistry` rule, run on the result. `graphql` is an optional peer dependency: importing the package root or any other subpath needs nothing extra.
 
 ```ts
+import { FilterFieldRegistry } from '@jsisques/ddd-kit';
 import { toCriteria, toGraphQLError } from '@jsisques/ddd-kit/graphql';
 import { ErrorStatusRegistry } from '@jsisques/ddd-kit/transport';
 
@@ -188,8 +189,13 @@ const criteria = toCriteria({
   pagination: { page: 1, pageSize: 20 },
 });
 
-// In the resolver error path:
+const fields = new FilterFieldRegistry({ status: ['eq', 'in'], createdAt: ['eq'] });
+fields.assertAllowed(criteria); // throws InvalidFilterFieldException on an unknown field or operator
+
+// In the resolver error path, toGraphQLError takes the error the resolver caught, not one already
+// wrapped by graphql-js: in a hook such as formatError, pass its originalError.
 const registry = new ErrorStatusRegistry();
+const cause = new Error('boom'); // whatever the resolver caught
 const error = toGraphQLError(cause, registry); // extensions: { code, status }
 ```
 

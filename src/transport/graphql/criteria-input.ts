@@ -23,11 +23,11 @@ export interface IGraphQLSortInput {
   readonly direction: string;
 }
 
-/** The arguments a GraphQL query takes to describe a query: filters, sorts and pagination. */
+/** The arguments a GraphQL query takes to describe a query: filters, sorts and pagination. An explicit `null` counts as not given. */
 export interface IGraphQLCriteriaInput {
-  readonly filters?: readonly IGraphQLFilterInput[];
-  readonly sorts?: readonly IGraphQLSortInput[];
-  readonly pagination?: IGraphQLPaginationInput | null;
+  readonly filters?: readonly IGraphQLFilterInput[] | null | undefined;
+  readonly sorts?: readonly IGraphQLSortInput[] | null | undefined;
+  readonly pagination?: IGraphQLPaginationInput | null | undefined;
 }
 
 /**
@@ -35,8 +35,8 @@ export interface IGraphQLCriteriaInput {
  * `filter[<field>][<operator>]=<value>` parameters `parseCriteria` reads; operators and directions are
  * checked against the kit's closed sets, and pagination follows the `parseCriteria` rules for `page`
  * and `pageSize`. Throws `InvalidRequestException` with one issue per wrong argument. Which fields a
- * context allows stays the `FilterFieldRegistry` rule, checked by the caller as `parseCriteria`
- * callers check it.
+ * context allows stays the `FilterFieldRegistry` rule, but unlike `parseCriteria` this function does
+ * not check fields: the caller must run the result through `FilterFieldRegistry.assertAllowed`.
  */
 export function toCriteria(input: IGraphQLCriteriaInput): Criteria {
   const issues: IRequestIssue[] = [];

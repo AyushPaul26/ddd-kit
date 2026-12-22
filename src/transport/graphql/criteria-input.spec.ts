@@ -137,4 +137,28 @@ describe('toCriteria', () => {
       { parameter: 'pagination.page', detail: '"0" is not a positive integer' },
     ]);
   });
+
+  it('treats null arguments as not given', () => {
+    const criteria = toCriteria({ filters: null, sorts: null, pagination: null });
+    expect(criteria.filters).toEqual([]);
+    expect(criteria.sorts).toEqual([]);
+    expect(criteria.pagination).toBeNull();
+  });
+
+  it('maps null pagination fields through the toPagination rules', () => {
+    expect(toCriteria({ pagination: { page: null, pageSize: 10 } }).pagination).toEqual({ page: 1, pageSize: 10 });
+  });
+
+  it('rejects pagination with page given and pageSize null', () => {
+    let caught: unknown;
+    try {
+      toCriteria({ pagination: { page: 2, pageSize: null } });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(InvalidRequestException);
+    expect((caught as InvalidRequestException).issues).toEqual([
+      { parameter: 'pagination.pageSize', detail: 'required with page' },
+    ]);
+  });
 });
