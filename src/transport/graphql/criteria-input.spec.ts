@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { InvalidRequestException } from '../errors/invalid-request.exception.js';
-import { toCriteria } from './criteria-input.js';
+import { toCriteria, type IGraphQLCriteriaInput } from './criteria-input.js';
 
 describe('toCriteria', () => {
   it('builds an empty Criteria from empty arguments', () => {
@@ -160,5 +160,60 @@ describe('toCriteria', () => {
     expect((caught as InvalidRequestException).issues).toEqual([
       { parameter: 'pagination.pageSize', detail: 'required with page' },
     ]);
+  });
+
+  describe('input the types exclude but the wire can carry', () => {
+    const issuesOf = (input: unknown): unknown => {
+      let caught: unknown;
+      try {
+        toCriteria(input as IGraphQLCriteriaInput);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(InvalidRequestException);
+      return (caught as InvalidRequestException).issues;
+    };
+
+    it.each(['neq', 'in'])('rejects a %s filter without a value', (operator) => {
+      expect(issuesOf({ filters: [{ field: 'status', operator }] })).toEqual([
+        { parameter: 'filters[0].value', detail: 'required' },
+      ]);
+    });
+
+    it('rejects an object as a value', () => {
+      expect(issuesOf({ filters: [{ field: 'status', operator: 'eq', value: { $ne: null } }] })).toEqual([
+        { parameter: 'filters[0].value', detail: 'must be a string, number, boolean, date or null' },
+      ]);
+    });
+
+    it.each([{ value: [null, 'a'] }, { value: ['a', { $ne: null }] }, { value: [true] }, { value: [['a']] }])(
+      'rejects in with $value',
+      ({ value }) => {
+        expect(issuesOf({ filters: [{ field: 'tag', operator: 'in', value }] })).toEqual([
+          { parameter: 'filters[0].value', detail: 'in only takes strings and numbers' },
+        ]);
+      },
+    );
+
+    it('rejects null items in the lists, along with the other wrong arguments', () => {
+      expect(issuesOf({ filters: [null, { field: 'age', operator: 'like', value: 18 }], sorts: [null] })).toEqual([
+        { parameter: 'filters[0]', detail: 'must not be null' },
+        { parameter: 'filters[1].operator', detail: 'unknown operator "like"' },
+        { parameter: 'sorts[0]', detail: 'must not be null' },
+      ]);
+    });
+
+    it.each([null, '', 0, false, new Date(0)])('keeps the valid value %j', (value) => {
+      const filter = { field: 'status', operator: 'neq', value };
+      expect(toCriteria({ filters: [filter] }).filters).toEqual([filter]);
+    });
+
+    it('keeps an empty list and a list of strings and numbers with in', () => {
+      const filters = [
+        { field: 'tag', operator: 'in', value: [] },
+        { field: 'tag', operator: 'in', value: ['a', 1] },
+      ];
+      expect(toCriteria({ filters }).filters).toEqual(filters);
+    });
   });
 });
