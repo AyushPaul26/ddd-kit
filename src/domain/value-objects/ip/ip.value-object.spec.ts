@@ -18,6 +18,12 @@ describe('IpValueObject', () => {
     ['the highest IPv4 octets', '255.255.255.255'],
     ['the lowest IPv4 address', '0.0.0.0'],
     ['eight full IPv6 groups', '1:2:3:4:5:6:7:8'],
+    ['the all-zeros IPv6 address', '::'],
+    ['a group before ::', 'fe80::1'],
+    ['several groups before ::', '2001:db8::1'],
+    ['a trailing ::', '1:2:3:4:5:6:7::'],
+    ['an IPv4-mapped IPv6 address', '::ffff:192.168.1.1'],
+    ['six IPv6 groups followed by an IPv4 address', '1:2:3:4:5:6:1.2.3.4'],
   ])('accepts %s', (_label, value) => {
     expect(new IpValueObject(value).value).toBe(value);
   });
@@ -27,8 +33,18 @@ describe('IpValueObject', () => {
     ['an IPv4 octet above 255', '256.256.256.256'],
     ['an IPv4 address with three octets', '192.168.1'],
     ['an IPv6 address with invalid hex digits', 'gggg::1'],
-    ['the all-zeros address, outside the reference compressed pattern', '::'],
-    ['an address with a group before ::, outside the reference compressed pattern', 'fe80::1'],
+    ['an IPv4 octet with a leading zero', '01.2.3.4'],
+    ['a compressed IPv6 address with too many groups', '::1:2:3:4:5:6:7:8:9'],
+    ['a :: next to eight groups, with nothing left to compress', '1:2:3:4::5:6:7:8'],
+    ['an uncompressed IPv6 address with nine groups', '1:2:3:4:5:6:7:8:9'],
+    ['an uncompressed IPv6 address with seven groups', '1:2:3:4:5:6:7'],
+    ['more than one ::', '1::2::3'],
+    ['three colons in a row', '1:::2'],
+    ['a trailing single colon', '1::2:'],
+    ['an IPv6 group longer than four digits', '::12345'],
+    ['an embedded IPv4 address that is not at the end', '1.2.3.4::1'],
+    ['an embedded IPv4 octet with a leading zero', '::ffff:01.2.3.4'],
+    ['an embedded IPv4 address after seven groups', '1:2:3:4:5:6:7:1.2.3.4'],
   ])('rejects %s', (_label, value) => {
     expect(() => new IpValueObject(value)).toThrow(InvalidIpException);
   });

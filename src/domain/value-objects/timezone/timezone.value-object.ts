@@ -1,67 +1,16 @@
 import { ValueObject } from '../value-object.js';
 import { InvalidTimezoneException } from './invalid-timezone.exception.js';
 
-/** IANA-style timezone: trimmed before validation, with nestjs-kit's rules. */
+/**
+ * IANA timezone: trimmed before validation, case-sensitive, and kept as written (an alias such as
+ * `Etc/UTC` is not replaced by its canonical zone). Zones are the ones the runtime's `Intl` knows.
+ */
 export class TimezoneValueObject extends ValueObject<string> {
-  private static readonly MIN_LENGTH = 3;
+  // Every segment of a zone name starts with a capital. Intl ignores case and also takes UTC offsets
+  // ('+01:00'), which are not zones.
+  private static readonly ZONE_NAME_PATTERN = /^[A-Z][\w+-]*(?:\/[A-Z][\w+-]*)*$/;
+  private static readonly MIN_LENGTH = 2;
   private static readonly MAX_LENGTH = 50;
-
-  // Common timezone identifiers for validation, verbatim from the reference. The check is
-  // case-sensitive: the reference normalizes with trim only, never lowercasing.
-  private static readonly COMMON_TIMEZONES = new Set([
-    'UTC',
-    'Europe/London',
-    'Europe/Paris',
-    'Europe/Madrid',
-    'Europe/Berlin',
-    'Europe/Rome',
-    'Europe/Amsterdam',
-    'Europe/Brussels',
-    'Europe/Vienna',
-    'Europe/Zurich',
-    'Europe/Stockholm',
-    'Europe/Oslo',
-    'Europe/Copenhagen',
-    'Europe/Helsinki',
-    'Europe/Warsaw',
-    'Europe/Prague',
-    'Europe/Budapest',
-    'Europe/Bucharest',
-    'Europe/Sofia',
-    'Europe/Athens',
-    'Europe/Istanbul',
-    'Europe/Moscow',
-    'America/New_York',
-    'America/Chicago',
-    'America/Denver',
-    'America/Los_Angeles',
-    'America/Toronto',
-    'America/Vancouver',
-    'America/Mexico_City',
-    'America/Sao_Paulo',
-    'America/Buenos_Aires',
-    'America/Lima',
-    'America/Bogota',
-    'America/Caracas',
-    'America/Santiago',
-    'Asia/Tokyo',
-    'Asia/Seoul',
-    'Asia/Shanghai',
-    'Asia/Hong_Kong',
-    'Asia/Singapore',
-    'Asia/Bangkok',
-    'Asia/Jakarta',
-    'Asia/Manila',
-    'Asia/Kolkata',
-    'Asia/Dubai',
-    'Asia/Tehran',
-    'Asia/Riyadh',
-    'Australia/Sydney',
-    'Australia/Melbourne',
-    'Australia/Perth',
-    'Pacific/Auckland',
-    'Pacific/Honolulu',
-  ]);
 
   constructor(value: string) {
     // Nullish input coerces to '' so validation fails with the length error instead of a TypeError.
@@ -75,7 +24,19 @@ export class TimezoneValueObject extends ValueObject<string> {
   protected validate(): void {
     if (this._value.length < TimezoneValueObject.MIN_LENGTH) throw new InvalidTimezoneException(`length must be at least ${TimezoneValueObject.MIN_LENGTH}`);
     if (this._value.length > TimezoneValueObject.MAX_LENGTH) throw new InvalidTimezoneException(`length must be at most ${TimezoneValueObject.MAX_LENGTH}`);
-    if (!TimezoneValueObject.COMMON_TIMEZONES.has(this._value)) throw new InvalidTimezoneException(`Timezone ${this._value} is not recognized as a valid timezone`);
+    if (!TimezoneValueObject.isKnown(this._value)) throw new InvalidTimezoneException(`Timezone ${this._value} is not recognized as a valid timezone`);
+  }
+
+  private static isKnown(timezone: string): boolean {
+    if (!TimezoneValueObject.ZONE_NAME_PATTERN.test(timezone)) return false;
+
+    try {
+      const { timeZone } = new Intl.DateTimeFormat('en', { timeZone: timezone }).resolvedOptions();
+      // An alias resolves to another name; the same name in another case ('EUROPE/MADRID') is a wrong spelling.
+      return timeZone === timezone || timeZone.toLowerCase() !== timezone.toLowerCase();
+    } catch {
+      return false;
+    }
   }
 
   toPrimitives(): string {

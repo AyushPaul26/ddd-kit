@@ -43,8 +43,8 @@ Each port normalizes its input in the constructor, before `validate()` runs, so 
 | `EmailValueObject` | nullish -> `''`; `toLowerCase()`; `trim()` |
 | `UrlValueObject` | none (the value is stored as given) |
 | `SlugValueObject` | nullish -> `''`; `trim()` |
-| `LocaleValueObject` | nullish -> `''`; `trim()`; `toLowerCase()` |
-| `TimezoneValueObject` | nullish -> `''`; `trim()` (case is kept; the allowlist check is case-sensitive) |
+| `LocaleValueObject` | nullish -> `''`; `trim()`; language to lowercase and region to uppercase (`en-us` -> `en-US`) |
+| `TimezoneValueObject` | nullish -> `''`; `trim()` (case is kept, and aliases such as `Etc/UTC` are not resolved) |
 | `IpValueObject` | nullish -> `''`; `trim()` |
 | `PhoneValueObject` | nullish -> `''`; keeps only digits and `+`; prepends `+` when missing (E.164-style storage) |
 | `PhoneCodeValueObject` | nullish or non-string -> `''`; `trim()`; prepends `+` when missing; keeps only digits and `+` |

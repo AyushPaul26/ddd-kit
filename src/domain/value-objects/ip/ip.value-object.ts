@@ -1,13 +1,12 @@
 import { ValueObject } from '../value-object.js';
 import { InvalidIpException } from './invalid-ip.exception.js';
 
-/** IP address (IPv4 or IPv6): trimmed before validation, with nestjs-kit's rules. */
+/** IP address (IPv4, or IPv6 in any of its RFC 4291 text forms): trimmed before validation. */
 export class IpValueObject extends ValueObject<string> {
-  private static readonly IPV4_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-  // Simplified IPv6 patterns, verbatim from the reference: full validation would be more complex.
-  private static readonly IPV6_PATTERN = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
-  private static readonly IPV6_COMPRESSED_PATTERN =
-    /^([0-9a-fA-F]{1,4}:)*::([0-9a-fA-F]{1,4}:)*[0-9a-fA-F]{1,4}$/;
+  // No leading zeros: some parsers read '010' as octal, so the same text would name two addresses.
+  private static readonly IPV4_PATTERN = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/;
+  private static readonly IPV6_GROUP_PATTERN = /^[0-9a-fA-F]{1,4}$/;
+  private static readonly IPV6_GROUPS = 8;
 
   constructor(value: string) {
     // Nullish input coerces to '' so validation fails with the empty error instead of a TypeError.
@@ -25,14 +24,21 @@ export class IpValueObject extends ValueObject<string> {
   }
 
   private static isValidIPv4(ip: string): boolean {
-    const match = ip.match(IpValueObject.IPV4_PATTERN);
-    if (!match) return false;
-
-    return match.slice(1).every((octet) => parseInt(octet, 10) <= 255);
+    return IpValueObject.IPV4_PATTERN.test(ip);
   }
 
   private static isValidIPv6(ip: string): boolean {
-    return IpValueObject.IPV6_PATTERN.test(ip) || IpValueObject.IPV6_COMPRESSED_PATTERN.test(ip);
+    // A trailing IPv4 address (::ffff:192.168.1.1) takes the place of the last two groups.
+    const tailStart = ip.lastIndexOf(':') + 1;
+    const address = IpValueObject.isValidIPv4(ip.slice(tailStart)) ? `${ip.slice(0, tailStart)}0:0` : ip;
+
+    const parts = address.split('::');
+    const groups = parts.flatMap((part) => (part === '' ? [] : part.split(':')));
+    if (!groups.every((group) => IpValueObject.IPV6_GROUP_PATTERN.test(group))) return false;
+
+    // '::' appears at most once and stands for at least one group.
+    if (parts.length === 1) return groups.length === IpValueObject.IPV6_GROUPS;
+    return parts.length === 2 && groups.length < IpValueObject.IPV6_GROUPS;
   }
 
   toPrimitives(): string {

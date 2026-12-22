@@ -17,6 +17,11 @@ describe('LocaleValueObject', () => {
     ['the reference valid locales', 'fr'],
     ['the reference valid locales', 'de'],
     ['another common locale', 'ja'],
+    ['a language outside the reference list', 'ca'],
+    ['a language outside the reference list', 'eu'],
+    ['a language with a region', 'en-US'],
+    ['a language with a region', 'es-ES'],
+    ['a language with a numeric region', 'es-419'],
   ])('accepts %s', (_label, value) => {
     expect(new LocaleValueObject(value).value).toBe(value);
   });
@@ -24,9 +29,11 @@ describe('LocaleValueObject', () => {
   it.each([
     ['an empty string', ''],
     ['a single character', 'e'],
-    ['a locale not in the common list', 'xx'],
+    ['an unknown language', 'xx'],
     ['an invalid locale format', 'invalid-locale-format'],
-    ['a compound locale', 'en-US'],
+    ['an unknown region', 'en-XX'],
+    ['an underscore separator', 'en_US'],
+    ['an incomplete region', 'en-'],
     ['a locale longer than 10 characters', 'abcdefghijk'],
   ])('rejects %s', (_label, value) => {
     expect(() => new LocaleValueObject(value)).toThrow(InvalidLocaleException);
@@ -39,12 +46,22 @@ describe('LocaleValueObject', () => {
   it('reports the failure reason in the message', () => {
     expect(() => new LocaleValueObject('')).toThrow('Invalid locale: length must be at least 2');
     expect(() => new LocaleValueObject('xx')).toThrow('Invalid locale: Locale xx is not recognized as a valid locale');
-    expect(() => new LocaleValueObject('en-us')).toThrow('Invalid locale: value does not match /^[a-z]{2}$/');
+    expect(() => new LocaleValueObject('en-XX')).toThrow('Invalid locale: Locale en-XX is not recognized as a valid locale');
+    expect(() => new LocaleValueObject('en_US')).toThrow('Invalid locale: value does not match');
     expect(() => new LocaleValueObject('abcdefghijk')).toThrow('Invalid locale: length must be at most 10');
   });
 
-  it('trims and lowercases the value before validating', () => {
-    expect(new LocaleValueObject('  EN  ').value).toBe('en');
+  it.each([
+    ['  EN  ', 'en'],
+    ['en-us', 'en-US'],
+    ['EN-US', 'en-US'],
+  ])('normalizes %j to %s before validating', (value, expected) => {
+    expect(new LocaleValueObject(value).value).toBe(expected);
+  });
+
+  it('rejects nullish values, coerced to an empty string', () => {
+    expect(() => new LocaleValueObject(null as unknown as string)).toThrow(InvalidLocaleException);
+    expect(() => new LocaleValueObject(undefined as unknown as string)).toThrow(InvalidLocaleException);
   });
 
   it('is equal to another instance with the same locale', () => {
@@ -52,5 +69,6 @@ describe('LocaleValueObject', () => {
 
     expect(a.equals(new LocaleValueObject('en'))).toBe(true);
     expect(a.equals(new LocaleValueObject('es'))).toBe(false);
+    expect(new LocaleValueObject('en-us').equals(new LocaleValueObject('en-US'))).toBe(true);
   });
 });

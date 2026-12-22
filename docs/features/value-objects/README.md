@@ -174,9 +174,9 @@ input in their constructor (lowercase, trim, strip or prepend `+`); nullish inpu
 | `EmailValueObject` | none | non-empty; must match a practical RFC 5322-oriented pattern (ported from nestjs-kit); at most 254 characters; local part at most 64 characters |
 | `UrlValueObject` | none | non-empty; must start with `http` (prefix check only, no full URL parse) |
 | `SlugValueObject` | none | non-empty and not only hyphens; at most 100 characters; must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`; cannot start or end with a hyphen |
-| `LocaleValueObject` | none | length 2-10; must match `^[a-z]{2}$`; must be in a fixed allowlist ported from the reference |
-| `TimezoneValueObject` | none | length 3-50; must be in a fixed allowlist ported from the reference, case-sensitive (includes `UTC` and 51 `Region/City` entries) |
-| `IpValueObject` | none | non-empty; IPv4 (four octets, each <= 255) or one of the simplified IPv6 patterns (full eight-group or `::`-compressed), verbatim from the reference |
+| `LocaleValueObject` | none | length 2-10; must match `^[a-z]{2}(?:-(?:[A-Z]{2}\|\d{3}))?$`; the runtime's `Intl` must know the language and the region |
+| `TimezoneValueObject` | none | length 2-50; must be an IANA zone or alias the runtime's `Intl` knows, case-sensitive; UTC offsets (`+01:00`) are rejected |
+| `IpValueObject` | none | non-empty; IPv4 (four octets, each <= 255, no leading zeros) or IPv6 (eight groups, or fewer with one `::`; the last two groups can be an IPv4 address) |
 | `PhoneValueObject` | none | after normalization, must match `^\+[1-9]\d{1,14}$` (E.164-style: leading digit 1-9, 7-15 digits); at least 7 digits |
 | `PhoneCodeValueObject` | none | after normalization, length 2-5; must match `^\+[1-9]\d{0,3}$`; must be in a fixed allowlist ported from the reference |
 | `FilenameValueObject` | none | non-empty; at most 255 characters; not `.` or `..`; no path separators (`/`, `\`) or control characters (`\x00`-`\x1f`) |
@@ -185,9 +185,8 @@ input in their constructor (lowercase, trim, strip or prepend `+`); nullish inpu
 | `HexValueObject` | none | non-empty after lowercasing; must match `^[0-9a-fA-F]+$`; `toNumber()` parses base 16 |
 | `JsonValueObject` | `allowEmpty?`, `maxDepth?`, `requiredKeys?`, `allowedKeys?`, `schema?` | strings must parse to a JSON object (not an array or primitive); empty allowed unless `allowEmpty: false`; then depth, required keys, allowed keys, and a simple type-schema check, in `validate()` order |
 
-> The locale allowlist contains compound tags (`en-US`, ...), but the two-letter pattern runs
-> first, so only two-letter codes can pass validation; the source comments mark the compound
-> entries as unreachable (`src/domain/value-objects/locale/locale.value-object.ts`).
+> Locale and timezone depend on the ICU data of the runtime, and the three rules above differ from
+> nestjs-kit's: see [ADR-0023](../../decisions/0023-locale-timezone-and-ip-follow-their-standards.md).
 
 ## Equality
 

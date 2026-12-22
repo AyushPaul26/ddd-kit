@@ -12,21 +12,31 @@ describe('TimezoneValueObject', () => {
   });
 
   it.each([
-    ['the only zone without a region', 'UTC'],
+    ['a zone without a region', 'UTC'],
     ['the reference valid timezones', 'Europe/London'],
     ['the reference valid timezones', 'America/New_York'],
     ['the reference valid timezones', 'Asia/Tokyo'],
     ['the reference valid timezones', 'Pacific/Auckland'],
+    ['a zone outside the reference list', 'Europe/Lisbon'],
+    ['a zone outside the reference list', 'Africa/Cairo'],
+    ['a zone with three segments', 'America/Argentina/Buenos_Aires'],
+    ['a zone with lowercase words', 'America/Port-au-Prince'],
+    ['an alias, kept as written', 'Etc/UTC'],
+    ['an alias, kept as written', 'Asia/Kolkata'],
+    ['a two-letter alias', 'NZ'],
+    ['an Etc zone with an offset in its name', 'Etc/GMT+5'],
   ])('accepts %s', (_label, value) => {
     expect(new TimezoneValueObject(value).value).toBe(value);
   });
 
   it.each([
     ['an empty string', ''],
-    ['a value shorter than the minimum length', 'ab'],
-    ['a timezone not in the common list', 'Invalid/Timezone'],
-    ['a valid IANA zone outside the common list', 'Europe/Lisbon'],
+    ['a value shorter than the minimum length', 'a'],
+    ['an unknown timezone', 'Invalid/Timezone'],
     ['a lowercase timezone', 'europe/madrid'],
+    ['a lowercase alias', 'asia/kolkata'],
+    ['an uppercase timezone', 'EUROPE/MADRID'],
+    ['a UTC offset, which is not a zone', '+01:00'],
     ['a timezone longer than 50 characters', 'a'.repeat(51)],
   ])('rejects %s', (_label, value) => {
     expect(() => new TimezoneValueObject(value)).toThrow(InvalidTimezoneException);
@@ -37,8 +47,8 @@ describe('TimezoneValueObject', () => {
   });
 
   it('reports the failure reason in the message', () => {
-    expect(() => new TimezoneValueObject('')).toThrow('Invalid timezone: length must be at least 3');
-    expect(() => new TimezoneValueObject('ab')).toThrow('Invalid timezone: length must be at least 3');
+    expect(() => new TimezoneValueObject('')).toThrow('Invalid timezone: length must be at least 2');
+    expect(() => new TimezoneValueObject('a')).toThrow('Invalid timezone: length must be at least 2');
     expect(() => new TimezoneValueObject('Invalid/Timezone')).toThrow('Invalid timezone: Timezone Invalid/Timezone is not recognized as a valid timezone');
     expect(() => new TimezoneValueObject('a'.repeat(51))).toThrow('Invalid timezone: length must be at most 50');
   });
