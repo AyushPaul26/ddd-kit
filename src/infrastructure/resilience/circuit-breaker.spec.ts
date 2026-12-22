@@ -30,6 +30,15 @@ function failingWork(calls: { count: number }): () => Promise<string> {
   };
 }
 
+/** A gate that keeps a call pending until `release()` is invoked. */
+function gate(): { wait: () => Promise<void>; release: () => void } {
+  let release: (() => void) | undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { wait: () => promise, release: () => release?.() };
+}
+
 function buildBreaker(
   clock: IClock,
   overrides: Partial<{ failureThreshold: number; windowMs: number; cooldownMs: number }> = {},
@@ -117,6 +126,18 @@ describe('CircuitBreaker closed state', () => {
     expect(breaker.state).toBe('open');
   });
 
+  it('counts work that throws synchronously as a failure', async () => {
+    const breaker = buildBreaker(new AdvanceableClock(BASE_MS));
+    const work = (): Promise<string> => {
+      throw new Error('sync boom');
+    };
+
+    await expect(breaker.execute(work)).rejects.toThrow('sync boom');
+    expect(breaker.state).toBe('closed');
+    await expect(breaker.execute(work)).rejects.toThrow('sync boom');
+    expect(breaker.state).toBe('open');
+  });
+
   it('resolves successful calls without changing the state', async () => {
     const breaker = buildBreaker(new AdvanceableClock(BASE_MS));
     await expect(breaker.execute(async () => 'ok')).resolves.toBe('ok');
@@ -198,6 +219,24 @@ describe('CircuitBreaker open state and cool-down', () => {
     clock.advanceBy(4_999);
     await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
     clock.advanceBy(1);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('re-opens and releases the probe guard when the probe throws synchronously', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    await tripOpen(breaker, { count: 0 });
+
+    clock.advanceBy(5_000);
+    await expect(
+      breaker.execute((): Promise<string> => {
+        throw new Error('sync boom');
+      }),
+    ).rejects.toThrow('sync boom');
+    expect(breaker.state).toBe('open');
+
+    clock.advanceBy(5_000);
     await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
     expect(breaker.state).toBe('closed');
   });
@@ -361,6 +400,33 @@ describe('CircuitBreaker stamps failures at settlement time', () => {
     expect(breaker.state).toBe('closed');
   });
 
+  it.each([
+    { apartMs: 999, state: 'open' },
+    { apartMs: 1_000, state: 'closed' },
+  ])('is $state when two slow failures settle $apartMs ms apart in a 1000 ms window', async ({ apartMs, state }) => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const pendingCall = (): { call: Promise<string>; release: () => void } => {
+      const { wait, release } = gate();
+      const call = breaker.execute(async () => {
+        await wait();
+        throw new Error('boom');
+      });
+      return { call, release };
+    };
+    const first = pendingCall();
+    const second = pendingCall();
+
+    clock.advanceBy(1_500);
+    first.release();
+    await expect(first.call).rejects.toThrow('boom');
+    clock.advanceBy(apartMs);
+    second.release();
+    await expect(second.call).rejects.toThrow('boom');
+
+    expect(breaker.state).toBe(state);
+  });
+
   it('restarts the cool-down when a slow probe fails, stamped at its settlement', async () => {
     const clock = new AdvanceableClock(BASE_MS);
     const breaker = buildBreaker(clock);
@@ -381,15 +447,6 @@ describe('CircuitBreaker stamps failures at settlement time', () => {
 });
 
 describe('CircuitBreaker ignores late non-probe calls', () => {
-  /** A gate that keeps a call pending until `release()` is invoked. */
-  function gate(): { wait: () => Promise<void>; release: () => void } {
-    let release: (() => void) | undefined;
-    const promise = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    return { wait: () => promise, release: () => release?.() };
-  }
-
   it('ignores a late success of a call admitted while closed while a probe is in flight', async () => {
     const clock = new AdvanceableClock(BASE_MS);
     const breaker = buildBreaker(clock);
