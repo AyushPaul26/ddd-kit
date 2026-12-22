@@ -193,17 +193,29 @@ describe('McpToolRegistry', () => {
     await expect(registry.dispatch('place-order', { sku: 'book' })).rejects.toBe(failure);
   });
 
-  it('refuses to register a tool with an empty name', () => {
+  it.each([
+    ['empty', ''],
+    ['made of spaces', '   '],
+    ['made of tabs and newlines', '\t\n'],
+    ['undefined', undefined],
+    ['null', null],
+    ['not a string', 42],
+  ])('refuses to register a tool whose name is %s', (_case, name) => {
     const registry = new McpToolRegistry(new StubCommandBus(), new StubQueryBus());
+    registry.register<string>({
+      name: 'place-order',
+      description: 'Places an order',
+      createMessage: (input) => new PlaceOrder((input as { sku: string }).sku),
+    });
 
     expect(() =>
       registry.register({
-        name: '',
+        name: name as unknown as string,
         description: 'No name',
         createMessage: () => new PlaceOrder('book'),
       }),
-    ).toThrow(/tool name is required/);
-    expect(registry.list()).toEqual([]);
+    ).toThrow(new Error('McpToolRegistry: the tool name is required'));
+    expect(registry.list()).toEqual([{ name: 'place-order', description: 'Places an order' }]);
   });
 
   it('refuses to register a second tool under an already registered name', () => {

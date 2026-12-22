@@ -49,11 +49,11 @@ export class McpToolRegistry {
   ) {}
 
   /**
-   * Adds `tool` under its name. Throws when the name is empty or already registered, so every
+   * Adds `tool` under its name. Throws when the name is missing, blank or already registered, so every
    * tool the registry holds is reachable under exactly one name.
    */
   register<TResult>(tool: IMcpTool<TResult>): void {
-    if (tool.name === '') {
+    if (typeof tool.name !== 'string' || tool.name.trim() === '') {
       throw new Error('McpToolRegistry: the tool name is required');
     }
     if (this.tools.has(tool.name)) {
