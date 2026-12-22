@@ -75,7 +75,7 @@ flowchart TB
 | `IQueryHandler` | Answers one query type; exactly one handler per query type; fails by throwing | `src/application/queries/query-handler.ts:IQueryHandler` |
 | `IQueryBus` | `ask(query, context?)` hands the query to its handler and returns its answer | `src/application/queries/query-bus.ts:IQueryBus` |
 | `IBusMiddleware` | `(message, next) => result`: a cross-cutting concern that wraps every bus operation; for `publish` the message is the whole batch | `src/application/middleware/bus-middleware.ts:IBusMiddleware` |
-| `IExecutionContext` | The context of the message being handled: `correlationId`, `causationId`, `userId`, `tenantId` (nullable ids until the ADR-0020 auth ports exist) | `src/application/execution-context/execution-context.ts:IExecutionContext` |
+| `IExecutionContext` | The context of the message being handled: `correlationId`, `causationId`, `userId`, `tenantId`; the user and tenant are nullable ids the ADR-0020 auth ports fill: `IAuthenticator` resolves the principal and `toAuthContext` takes both ids from it, and both can stay null | `src/application/execution-context/execution-context.ts:IExecutionContext` |
 | `IHandledMessage` | The message being handled as it travels: its `context` plus its `messageId` (null outside a bus dispatch) | `src/application/execution-context/execution-context.ts:IHandledMessage` |
 | `IExecutionContextStore` | The port that carries the handled message around handler execution (`run`, `current`), with `configureExecutionContextStore`, `runWithMessage`, `currentHandledMessage` and `currentExecutionContext` | `src/application/execution-context/execution-context-store.ts:IExecutionContextStore` |
 | `AsyncLocalStorageExecutionContextStore` | The Node store (`node:async_hooks`): isolates concurrent runs; the one a Node composition root configures | `src/infrastructure/execution-context/async-local-storage-execution-context-store.ts` |
@@ -141,8 +141,9 @@ RFC 9457 [Problem Details](../../glossary.md) body; unregistered codes answer 50
   context from incoming headers (issue #44): `executionContextFromHeaders` (`src/transport/context/execution-context-headers.ts`)
   reads `x-correlation-id` and the W3C `traceparent` into the context and returns the correlation id to set on
   the response, and the client headers (issue #49): `withClientHeaders` (`src/presentation/headers/client-headers.ts`)
-  adds `x-correlation-id` and `Idempotency-Key` to front end requests. What stays planned: the user and the
-  tenant from the auth ports of ADR-0020 (issue #43).
+  adds `x-correlation-id` and `Idempotency-Key` to front end requests, and the auth ports of ADR-0020
+  (issue #43): `IAuthenticator` turns a token into a principal, `IAuthorizer` checks a permission per
+  tenant, and `toAuthContext` fills the user and tenant of the context; both can stay null.
 - **Cross-process delivery, ordering guarantees**: the in-memory buses run in one process; those belong
   to the adapters an application writes ([ADR-0002](../../decisions/0002-buses-are-application-ports-with-in-memory-adapters.md)).
   Retries and reliable delivery are no longer on that list: [ADR-0016](../../decisions/0016-integration-events-travel-through-an-outbox-and-an-inbox.md)

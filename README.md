@@ -122,10 +122,12 @@ The backend side of HTTP, framework-free: it builds bodies and reads input, and 
 | Area | Exports |
 | --- | --- |
 | Errors | `toProblemDetails` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `PROBLEM_JSON_MEDIA_TYPE`, `ErrorStatusRegistry`, `InvalidRequestException` |
-| Auth | `IAuthenticator`, `IAuthorizer`, `toAuthContext`, `UnauthenticatedException`, which answers 401 |
+| Auth | `IAuthenticator`, `IAuthorizer`, `IPrincipal`, `toAuthContext`, `UnauthenticatedException`, which answers 401 |
+| Context | `executionContextFromHeaders`, which reads `x-correlation-id` and `traceparent` into the execution context; the user and tenant stay null until the auth ports fill them |
 | Validation | `validateInput`, for any [Standard Schema](https://standardschema.dev/) (Zod, Valibot, ArkType...) |
 | Querying | `parseCriteria`, which reads `filter[name][contains]=ana&sort=-createdAt&page=2&pageSize=20` |
 | Idempotency | `dispatchIdempotently`, which reads the `Idempotency-Key` header and drops a repeated key through the inbox |
+| Health | `toLivenessResponse`, `toReadinessResponse`, which turn a health report into a 200 or 503 response; liveness carries the status only, readiness every indicator |
 
 Each bounded context registers the HTTP status of its own exception codes; the kit's are already registered and anything unregistered answers 500 ([ADR-0006](docs/decisions/0006-http-status-comes-from-a-per-context-registry.md)).
 
@@ -139,6 +141,24 @@ try {
   const problem = toProblemDetails(error, { registry: statuses, instance: request.path });
   reply.status(problem.status).type(PROBLEM_JSON_MEDIA_TYPE).send(problem);
 }
+```
+
+The pieces fit together like this: build the context from the headers, authenticate the token, and spread the principal over the context passed to the bus.
+
+```ts
+import {
+  executionContextFromHeaders,
+  toAuthContext,
+  UnauthenticatedException,
+} from '@jsisques/ddd-kit/transport';
+
+const context = executionContextFromHeaders(request.headers);
+const token = readToken(request); // the application reads its own token; the kit never parses it
+if (token === undefined) throw new UnauthenticatedException(); // no token: 401, or run as anonymous if the operation allows it
+
+const principal = await authenticator.authenticate(token); // rejects with UnauthenticatedException on an invalid token
+await commandBus.dispatch(new PlaceOrder('book'), { ...context, ...toAuthContext(principal) });
+reply.header('x-correlation-id', context.responseCorrelationId); // the id to echo on the response
 ```
 
 ## Presentation
