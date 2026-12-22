@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
-const GRAPHQL = join(SRC, 'graphql');
+const GRAPHQL = join(SRC, 'transport', 'graphql');
 
 // Static `from` imports/re-exports, side-effect imports and dynamic imports.
 const IMPORT_SPECIFIER =
@@ -32,7 +32,7 @@ function underGraphql(file: string): boolean {
 }
 
 describe('graphql subpath isolation', () => {
-  it('keeps the graphql package and the graphql subpath out of every source file outside src/graphql', () => {
+  it('keeps the graphql package and the graphql subpath out of every source file outside src/transport/graphql', () => {
     const violations = sourceFiles(SRC)
       .filter((file) => !underGraphql(file))
       .flatMap((file) =>
@@ -46,7 +46,7 @@ describe('graphql subpath isolation', () => {
     expect(violations).toEqual([]);
   });
 
-  it('lets src/graphql import only graphql, itself and the domain, application and transport layers of the kit', () => {
+  it('lets src/transport/graphql import only graphql, itself and the domain, application and transport layers of the kit', () => {
     const violations = sourceFiles(GRAPHQL)
       .flatMap((file) =>
         importSpecifiers(file)
@@ -55,7 +55,7 @@ describe('graphql subpath isolation', () => {
             if (specifier === PACKAGE_SPECIFIER) return false;
             if (!specifier.startsWith('.')) return true;
             const target = resolve(dirname(file), specifier);
-            if (target.startsWith(GRAPHQL + sep)) return false; // relative imports within src/graphql
+            if (target.startsWith(GRAPHQL + sep)) return false; // relative imports within src/transport/graphql
             const inLayer = (layer: string) => target.startsWith(join(SRC, layer) + sep);
             return !inLayer('domain') && !inLayer('application') && !inLayer('transport');
           })
@@ -78,8 +78,8 @@ describe('graphql subpath packaging', () => {
 
   it('exports ./graphql following the subpath pattern', () => {
     expect(pkg.exports['./graphql']).toEqual({
-      types: './dist/graphql/index.d.ts',
-      default: './dist/graphql/index.js',
+      types: './dist/transport/graphql/index.d.ts',
+      default: './dist/transport/graphql/index.js',
     });
   });
 

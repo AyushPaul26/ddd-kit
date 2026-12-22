@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
-const MCP = join(SRC, 'mcp');
+const MCP = join(SRC, 'transport', 'mcp');
 
 // Static `from` imports/re-exports, side-effect imports and dynamic imports.
 const IMPORT_SPECIFIER =
@@ -31,7 +31,7 @@ function underMcp(file: string): boolean {
 }
 
 describe('mcp subpath isolation', () => {
-  it('keeps the MCP SDK and the mcp subpath out of every source file outside src/mcp', () => {
+  it('keeps the MCP SDK and the mcp subpath out of every source file outside src/transport/mcp', () => {
     const violations = sourceFiles(SRC)
       .filter((file) => !underMcp(file))
       .flatMap((file) =>
@@ -46,7 +46,7 @@ describe('mcp subpath isolation', () => {
     expect(violations).toEqual([]);
   });
 
-  it('lets src/mcp import only the SDK and the application and domain layers of the kit', () => {
+  it('lets src/transport/mcp import only the SDK and the application and domain layers of the kit', () => {
     const violations = sourceFiles(MCP)
       .flatMap((file) =>
         importSpecifiers(file)
@@ -55,7 +55,7 @@ describe('mcp subpath isolation', () => {
             if (specifier.startsWith(SDK_SPECIFIER)) return false;
             if (!specifier.startsWith('.')) return true;
             const target = resolve(dirname(file), specifier);
-            if (target.startsWith(MCP + sep)) return false; // relative imports within src/mcp
+            if (target.startsWith(MCP + sep)) return false; // relative imports within src/transport/mcp
             const inLayer = (layer: string) => target.startsWith(join(SRC, layer) + sep);
             return !inLayer('application') && !inLayer('domain');
           })
@@ -78,8 +78,8 @@ describe('mcp subpath packaging', () => {
 
   it('exports ./mcp following the subpath pattern', () => {
     expect(pkg.exports['./mcp']).toEqual({
-      types: './dist/mcp/index.d.ts',
-      default: './dist/mcp/index.js',
+      types: './dist/transport/mcp/index.d.ts',
+      default: './dist/transport/mcp/index.js',
     });
   });
 

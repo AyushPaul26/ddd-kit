@@ -1,5 +1,5 @@
-import type { IPagination } from '../domain/querying/pagination/pagination.js';
-import { InvalidRequestException, type IRequestIssue } from '../transport/errors/invalid-request.exception.js';
+import type { IPagination } from '../../domain/querying/pagination/pagination.js';
+import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
 
 /** Pagination arguments of a GraphQL query, in the kit's 1-based page model. */
 export interface IGraphQLPaginationInput {

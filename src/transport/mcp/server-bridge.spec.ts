@@ -3,12 +3,12 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { Command } from '../application/commands/command.js';
-import type { ICommandBus } from '../application/commands/command-bus.js';
-import type { CommandResult } from '../application/commands/command.js';
-import type { QueryResult } from '../application/queries/query.js';
-import type { Query } from '../application/queries/query.js';
-import type { IQueryBus } from '../application/queries/query-bus.js';
+import { Command } from '../../application/commands/command.js';
+import type { ICommandBus } from '../../application/commands/command-bus.js';
+import type { CommandResult } from '../../application/commands/command.js';
+import type { QueryResult } from '../../application/queries/query.js';
+import type { Query } from '../../application/queries/query.js';
+import type { IQueryBus } from '../../application/queries/query-bus.js';
 import { registerMcpTools } from './server-bridge.js';
 import { McpToolRegistry } from './tool-registry.js';
 

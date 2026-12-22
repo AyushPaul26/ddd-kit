@@ -1,11 +1,11 @@
-import { Criteria } from '../domain/querying/criteria/criteria.js';
-import type { IFilter } from '../domain/querying/filter/filter.js';
-import { FILTER_OPERATOR, type FilterOperator } from '../domain/querying/filter/filter-operator.constants.js';
-import type { FilterValue } from '../domain/querying/filter/filter-value.js';
-import type { IPagination } from '../domain/querying/pagination/pagination.js';
-import { SORT_DIRECTION, type SortDirection } from '../domain/querying/sort/sort-direction.constants.js';
-import type { ISort } from '../domain/querying/sort/sort.js';
-import { InvalidRequestException, type IRequestIssue } from '../transport/errors/invalid-request.exception.js';
+import { Criteria } from '../../domain/querying/criteria/criteria.js';
+import type { IFilter } from '../../domain/querying/filter/filter.js';
+import { FILTER_OPERATOR, type FilterOperator } from '../../domain/querying/filter/filter-operator.constants.js';
+import type { FilterValue } from '../../domain/querying/filter/filter-value.js';
+import type { IPagination } from '../../domain/querying/pagination/pagination.js';
+import { SORT_DIRECTION, type SortDirection } from '../../domain/querying/sort/sort-direction.constants.js';
+import type { ISort } from '../../domain/querying/sort/sort.js';
+import { InvalidRequestException, type IRequestIssue } from '../errors/invalid-request.exception.js';
 import { toPagination, type IGraphQLPaginationInput } from './pagination-input.js';
 
 /** A filter argument of a GraphQL query: the typed shape of the `filter[<field>][<operator>]` parameters of ADR-0008. */

@@ -1,8 +1,8 @@
 import { GraphQLError } from 'graphql';
-import { ApplicationException } from '../application/exceptions/application.exception.js';
-import { DomainException } from '../domain/value-objects/domain.exception.js';
-import type { ErrorStatusRegistry } from '../transport/errors/error-status-registry.js';
-import { INTERNAL_ERROR_CODE } from '../transport/errors/internal-error-code.constants.js';
+import { ApplicationException } from '../../application/exceptions/application.exception.js';
+import { DomainException } from '../../domain/value-objects/domain.exception.js';
+import type { ErrorStatusRegistry } from '../errors/error-status-registry.js';
+import { INTERNAL_ERROR_CODE } from '../errors/internal-error-code.constants.js';
 
 const HIDDEN_DETAIL = 'An unexpected error occurred.';
 

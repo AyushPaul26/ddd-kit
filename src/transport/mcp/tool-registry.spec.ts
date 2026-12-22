@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CommandResult } from '../application/commands/command.js';
-import { Command } from '../application/commands/command.js';
-import type { ICommandBus } from '../application/commands/command-bus.js';
-import type { QueryResult } from '../application/queries/query.js';
-import { Query } from '../application/queries/query.js';
-import type { IQueryBus } from '../application/queries/query-bus.js';
+import type { CommandResult } from '../../application/commands/command.js';
+import { Command } from '../../application/commands/command.js';
+import type { ICommandBus } from '../../application/commands/command-bus.js';
+import type { QueryResult } from '../../application/queries/query.js';
+import { Query } from '../../application/queries/query.js';
+import type { IQueryBus } from '../../application/queries/query-bus.js';
 import { McpToolRegistry } from './tool-registry.js';
 
 class PlaceOrder extends Command<string> {

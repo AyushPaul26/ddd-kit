@@ -54,12 +54,12 @@
       "default": "./dist/transport/index.js"
     },
     "./mcp": {
-      "types": "./dist/mcp/index.d.ts",
-      "default": "./dist/mcp/index.js"
+      "types": "./dist/transport/mcp/index.d.ts",
+      "default": "./dist/transport/mcp/index.js"
     },
     "./graphql": {
-      "types": "./dist/graphql/index.d.ts",
-      "default": "./dist/graphql/index.js"
+      "types": "./dist/transport/graphql/index.d.ts",
+      "default": "./dist/transport/graphql/index.js"
     },
     "./package.json": "./package.json"
   },

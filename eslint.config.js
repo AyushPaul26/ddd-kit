@@ -15,15 +15,4 @@ export default [
     // props-kind folder the kit populates besides `events/`, which already passes).
     propsRuleIgnores: ['src/domain/value-objects/**'],
   }),
-  {
-    // `src/mcp` and `src/graphql` are top-level adapter entry points backed by optional peer
-    // dependencies (`@modelcontextprotocol/sdk`, `graphql`) and shipped as the public subpaths
-    // `./mcp` and `./graphql`. The 0.4.0 library layout allows only the five layer folders at the
-    // `src/` top level and `ddd()` has no option to declare extra entry points; relocating these
-    // folders would break the public API. So `folder-structure` is scoped off for just these two
-    // folders and stays active for every other path. Drop this override if eslint-config grows an
-    // adapters/entry-points folder concept for the library layout.
-    files: ['src/mcp/**', 'src/graphql/**'],
-    rules: { 'project-structure/folder-structure': 'off' },
-  },
 ];

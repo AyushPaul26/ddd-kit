@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { InvalidRequestException } from '../transport/errors/invalid-request.exception.js';
+import { InvalidRequestException } from '../errors/invalid-request.exception.js';
 import { toCriteria } from './criteria-input.js';
 
 describe('toCriteria', () => {

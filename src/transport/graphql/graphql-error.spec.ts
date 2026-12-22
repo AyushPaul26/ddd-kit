@@ -1,10 +1,10 @@
 import { GraphQLError } from 'graphql';
 import { describe, expect, it } from 'vitest';
 
-import { ApplicationException } from '../application/exceptions/application.exception.js';
-import { InvalidFilterFieldException } from '../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
-import { VersionConflictException } from '../domain/repositories/version-conflict.exception.js';
-import { ErrorStatusRegistry } from '../transport/errors/error-status-registry.js';
+import { ApplicationException } from '../../application/exceptions/application.exception.js';
+import { InvalidFilterFieldException } from '../../domain/querying/filter-field-registry/invalid-filter-field.exception.js';
+import { VersionConflictException } from '../../domain/repositories/version-conflict.exception.js';
+import { ErrorStatusRegistry } from '../errors/error-status-registry.js';
 import { toGraphQLError } from './graphql-error.js';
 
 class OrderNotFoundException extends ApplicationException<typeof OrderNotFoundException.CODE> {

@@ -1,7 +1,7 @@
-import { Command } from '../application/commands/command.js';
-import type { ICommandBus } from '../application/commands/command-bus.js';
-import { Query } from '../application/queries/query.js';
-import type { IQueryBus } from '../application/queries/query-bus.js';
+import { Command } from '../../application/commands/command.js';
+import type { ICommandBus } from '../../application/commands/command-bus.js';
+import { Query } from '../../application/queries/query.js';
+import type { IQueryBus } from '../../application/queries/query-bus.js';
 
 /**
  * A tool the registry exposes over MCP: it builds the command or query from the serialized
