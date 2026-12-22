@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryUnitOfWork } from './in-memory-unit-of-work.js';
 import { UnitOfWorkNotActiveException } from './unit-of-work-not-active.exception.js';
 
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 describe('InMemoryUnitOfWork', () => {
   it('runs the changes registered inside the work in registration order when the work resolves', async () => {
     const uow = new InMemoryUnitOfWork();
@@ -70,7 +78,7 @@ describe('InMemoryUnitOfWork', () => {
     expect(() => uow.registerChange(() => undefined)).toThrow(UnitOfWorkNotActiveException);
   });
 
-  it('gives each nested run its own scope: the inner changes commit when the inner run ends, the outer ones when the outer ends', async () => {
+  it('joins a nested run to the outer one: its changes commit when the outer run ends, after the changes registered before', async () => {
     const uow = new InMemoryUnitOfWork();
     const log: string[] = [];
 
@@ -83,7 +91,22 @@ describe('InMemoryUnitOfWork', () => {
     });
 
     expect(result).toBe('inner-result');
-    expect(log).toEqual(['inner', 'outer']);
+    expect(log).toEqual(['outer', 'inner']);
+  });
+
+  it('discards the changes of a nested run that succeeded when the outer run throws later', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const failure = new Error('outer failed');
+
+    await expect(
+      uow.run(async () => {
+        await uow.run(() => uow.registerChange(() => log.push('inner')));
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+
+    expect(log).toEqual([]);
   });
 
   it('discards only the inner scope when a nested run throws, leaving the outer changes to commit', async () => {
@@ -119,5 +142,95 @@ describe('InMemoryUnitOfWork', () => {
     ).rejects.toBe(failure);
 
     expect(log).toEqual(['first']);
+  });
+
+  it('commits each overlapping run its own changes and discards only those of the run that throws', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const bothStarted = deferred();
+
+    const committed = uow.run(async () => {
+      await bothStarted.promise;
+      uow.registerChange(() => log.push('committed'));
+    });
+    const rolledBack = uow.run(async () => {
+      bothStarted.resolve();
+      await Promise.resolve();
+      uow.registerChange(() => log.push('rolled-back'));
+      throw new Error('work failed');
+    });
+
+    const results = await Promise.allSettled([committed, rolledBack]);
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(log).toEqual(['committed']);
+  });
+
+  it('throws UnitOfWorkNotActiveException for a change registered by code that outlived its run', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const settled = deferred();
+    let late: Promise<void> = Promise.resolve();
+
+    await uow.run(() => {
+      late = settled.promise.then(() => uow.registerChange(() => log.push('late')));
+    });
+    settled.resolve();
+
+    await expect(late).rejects.toThrow(UnitOfWorkNotActiveException);
+    expect(log).toEqual([]);
+  });
+
+  it('rejects a nested run that ends after its outer run instead of losing its changes silently', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const settled = deferred();
+    let inner: Promise<void> = Promise.resolve();
+
+    await uow.run(() => {
+      inner = uow.run(async () => {
+        uow.registerChange(() => log.push('inner'));
+        await settled.promise;
+      });
+    });
+    settled.resolve();
+
+    await expect(inner).rejects.toThrow(UnitOfWorkNotActiveException);
+    expect(log).toEqual([]);
+  });
+
+  it('joins the run still open when the nested run that started the code has already settled', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const settled = deferred();
+    const failure = new Error('outer failed');
+
+    await expect(
+      uow.run(async () => {
+        let next: Promise<void> = Promise.resolve();
+        await uow.run(() => {
+          next = settled.promise.then(() => uow.run(() => uow.registerChange(() => log.push('next'))));
+        });
+        settled.resolve();
+        await next;
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+
+    expect(log).toEqual([]);
+  });
+
+  it('commits on its own a run started by code that outlived an earlier run', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const log: string[] = [];
+    const settled = deferred();
+    let next: Promise<void> = Promise.resolve();
+
+    await uow.run(() => {
+      next = settled.promise.then(() => uow.run(() => uow.registerChange(() => log.push('next'))));
+    });
+    settled.resolve();
+    await next;
+
+    expect(log).toEqual(['next']);
   });
 });

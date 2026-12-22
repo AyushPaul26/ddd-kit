@@ -79,6 +79,6 @@ The entry points are the full list of exports. This table groups them by capabil
 | graphql | Criteria and pagination inputs, and the error mapping (`src/transport/graphql/index.ts`) | [GraphQL](../features/graphql/README.md) |
 | presentation | Problem Details and GraphQL response errors, client headers, `criteriaToQueryString`, `toPageViewModel`, `RequestState` (`src/presentation/index.ts`) | [Errors](../features/errors/README.md), [Querying](../features/querying/README.md), [Messaging](../features/messaging/README.md), [Request state](../features/request-state/README.md) |
 
-`infrastructure` needs a runtime with `node:async_hooks`: its entry point exports `AsyncLocalStorageExecutionContextStore`, the only source file that imports a Node built-in (`src/infrastructure/execution-context/async-local-storage-execution-context-store.ts`).
+`infrastructure` needs a runtime with `node:async_hooks`: its entry point exports `AsyncLocalStorageExecutionContextStore` and `InMemoryUnitOfWork`, the only source files that import a Node built-in (`src/infrastructure/execution-context/async-local-storage-execution-context-store.ts`, `src/infrastructure/persistence/in-memory-unit-of-work.ts`).
 
 The decisions behind the layers are [ADR-0001](../decisions/0001-release-0-2-0-builds-every-layer.md) and [ADR-0010](../decisions/0010-the-kit-defines-how-to-work.md).

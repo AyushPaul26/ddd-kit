@@ -108,8 +108,10 @@ Only changes passed to `InMemoryUnitOfWork.registerChange` are held back, and th
 is `InMemoryOutbox` ([messaging](../messaging/README.md)). `InMemoryWriteRepository` and `InMemoryEventStore`
 store immediately, so a command that throws after saving leaves the aggregate stored.
 
-`InMemoryUnitOfWork` keeps one stack of scopes. A nested `run` commits when it succeeds, even if the outer one
-fails later. Runs that overlap in time share the stack, so a change can land in another run's scope.
+Each `run` of `InMemoryUnitOfWork` owns its scope, carried with `AsyncLocalStorage`, so runs that overlap in time
+never see each other's changes. A nested `run` joins the outer one: its changes commit or are discarded with it,
+and if only the nested one throws, only its changes are discarded. Await it: a nested `run` that ends with changes
+after the outer one has settled rejects with `UnitOfWorkNotActiveException`.
 
 ## Depends on / used by
 

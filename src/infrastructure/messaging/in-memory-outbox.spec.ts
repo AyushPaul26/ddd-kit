@@ -53,6 +53,37 @@ describe('InMemoryOutbox', () => {
       expect(await outbox.readPending()).toEqual([]);
     });
 
+    it.each([
+      { appender: 'commits', other: 'throws', statuses: ['fulfilled', 'rejected'], pending: ['ORDER_PLACED'] },
+      { appender: 'throws', other: 'commits', statuses: ['rejected', 'fulfilled'], pending: [] },
+    ])(
+      'follows the run that appended when another overlaps: it $appender, the other $other',
+      async ({ appender, other, statuses, pending }) => {
+        const uow = new InMemoryUnitOfWork();
+        const outbox = new InMemoryOutbox(uow);
+        const settle = (outcome: string): void => {
+          if (outcome === 'throws') throw new Error('work failed');
+        };
+
+        const results = await Promise.allSettled([
+          uow.run(async () => {
+            // Lets the other run start before this one appends.
+            await Promise.resolve();
+            await outbox.append(integrationEvent('ORDER_PLACED'));
+            settle(appender);
+          }),
+          uow.run(async () => {
+            // Keeps this run open until the first one has settled.
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            settle(other);
+          }),
+        ]);
+
+        expect(results.map((result) => result.status)).toEqual(statuses);
+        expect((await outbox.readPending()).map((entry) => entry.event.name)).toEqual(pending);
+      },
+    );
+
     it('throws UnitOfWorkNotActiveException when appending outside an active unit of work', async () => {
       const uow = new InMemoryUnitOfWork();
       const outbox = new InMemoryOutbox(uow);
