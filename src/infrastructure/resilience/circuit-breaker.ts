@@ -34,14 +34,16 @@ export class CircuitOpenException extends ApplicationException<typeof CircuitOpe
  * exhausted, and the half-open probe runs only then too.
  *
  * Semantics:
- * - `execute(work)` runs the call; a rejection counts as a failure stamped with the injected
- *   {@link IClock}'s present. Failures are kept in a sliding window: a failure older than
- *   `windowMs` stops counting, and a success does not clear the log.
+ * - `execute(work)` runs the call; a rejection counts as a failure stamped with the settlement
+ *   time — the {@link IClock}'s present re-read when the call rejects. Failures older than
+ *   `windowMs` stop counting, and a success does not clear the log.
  * - Closed turns open when the failures inside the window reach `failureThreshold`.
  * - Open rejects calls with {@link CircuitOpenException} without running work. After `cooldownMs`
  *   elapse, checked lazily on call (no timers), the breaker turns half-open and allows one probe.
  * - Half-open: a probe success closes the breaker and resets the failure log; a probe failure
  *   re-opens it and restarts the cool-down. While a probe is in flight, further calls are rejected.
+ * - Only the probe decides half-open transitions: a call admitted while closed that settles late,
+ *   once the breaker is open or half-open, is ignored; its result or error still reaches its caller.
  *
  * All time comes from the injected clock (`clock.now().getTime()`), never `Date.now()`, so tests
  * with an advanceable fake clock stay deterministic.
@@ -87,28 +89,34 @@ export class CircuitBreaker {
     if (this.probeInFlight) {
       throw new CircuitOpenException();
     }
-    if (this.currentState === 'half-open') {
+    const isProbe = this.currentState === 'half-open';
+    if (isProbe) {
       this.probeInFlight = true;
     }
 
     try {
       const result = await work();
-      this.probeInFlight = false;
-      if (this.currentState === 'half-open') {
+      if (isProbe) {
+        this.probeInFlight = false;
         this.currentState = 'closed';
         this.openedAtMs = undefined;
         this.failureTimestamps.length = 0;
       }
       return result;
     } catch (error) {
-      this.probeInFlight = false;
-      this.failureTimestamps.push(now);
-      if (
-        this.currentState === 'half-open' ||
-        (this.currentState === 'closed' && this.failureTimestamps.length >= this.failureThreshold)
-      ) {
+      const settledAtMs = this.clock.now().getTime();
+      if (isProbe) {
+        this.probeInFlight = false;
+        this.failureTimestamps.push(settledAtMs);
         this.currentState = 'open';
-        this.openedAtMs = now;
+        this.openedAtMs = settledAtMs;
+      } else if (this.currentState === 'closed') {
+        this.dropExpiredFailures(settledAtMs);
+        this.failureTimestamps.push(settledAtMs);
+        if (this.failureTimestamps.length >= this.failureThreshold) {
+          this.currentState = 'open';
+          this.openedAtMs = settledAtMs;
+        }
       }
       throw error;
     }

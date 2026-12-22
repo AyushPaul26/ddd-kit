@@ -302,3 +302,156 @@ describe('CircuitBreaker combined with RetryPolicy', () => {
     expect(breaker.state).toBe('closed');
   });
 });
+
+describe('CircuitBreaker stamps failures at settlement time', () => {
+  /** Work that consumes `durationMs` of fake time before rejecting, simulating a slow call. */
+  const slowFailure = (clock: AdvanceableClock, durationMs: number) => async (): Promise<string> => {
+    clock.advanceBy(durationMs);
+    throw new Error('boom');
+  };
+
+  it('trips on a failure that outlives the cool-down and starts the cool-down at settlement', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock, { windowMs: 10_000 });
+    const calls = { count: 0 };
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    await expect(breaker.execute(slowFailure(clock, 6_000))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+    // The cool-down runs from the settlement at BASE+6_000, not from the admission at BASE.
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    clock.advanceBy(4_999);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    expect(calls.count).toBe(1);
+    clock.advanceBy(1);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+  });
+
+  it('trips when slow concurrent failures settle inside the window', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    const first = breaker.execute(slowFailure(clock, 1_500));
+    const second = breaker.execute(slowFailure(clock, 1_500));
+    await expect(first).rejects.toThrow('boom');
+    await expect(second).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+    // Both settled at BASE+3_000, inside each other's window: the cool-down starts there.
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    clock.advanceBy(4_999);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    expect(calls.count).toBe(0);
+  });
+
+  it('does not trip on sequential slow failures settled further apart than the window', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    await expect(breaker.execute(slowFailure(clock, 1_500))).rejects.toThrow('boom');
+    await expect(breaker.execute(slowFailure(clock, 1_500))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('restarts the cool-down when a slow probe fails, stamped at its settlement', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+    clock.advanceBy(5_000); // cool-down elapsed: the next call is the probe
+    await expect(breaker.execute(slowFailure(clock, 2_000))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+    // The cool-down restarted at the probe failure settlement (BASE+7_000), not its admission (BASE+5_000).
+    clock.advanceBy(4_999);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    clock.advanceBy(1);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+  });
+});
+
+describe('CircuitBreaker ignores late non-probe calls', () => {
+  /** A gate that keeps a call pending until `release()` is invoked. */
+  function gate(): { wait: () => Promise<void>; release: () => void } {
+    let release: (() => void) | undefined;
+    const promise = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { wait: () => promise, release: () => release?.() };
+  }
+
+  it('ignores a late success of a call admitted while closed while a probe is in flight', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    const late = gate();
+    const lateCall = breaker.execute(async () => {
+      await late.wait();
+      return 'late ok';
+    });
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    clock.advanceBy(5_000);
+    const probeGate = gate();
+    const probe = breaker.execute(async () => {
+      await probeGate.wait();
+      throw new Error('boom');
+    });
+    late.release();
+    await expect(lateCall).resolves.toBe('late ok');
+    expect(breaker.state).toBe('half-open');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    probeGate.release();
+    await expect(probe).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+  });
+
+  it('ignores a late failure of a call admitted while closed while a probe is in flight', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    const late = gate();
+    const lateCall = breaker.execute(async () => {
+      await late.wait();
+      throw new Error('boom');
+    });
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    clock.advanceBy(5_000);
+    const probeGate = gate();
+    const probe = breaker.execute(async () => {
+      await probeGate.wait();
+      return 'probe ok';
+    });
+    late.release();
+    await expect(lateCall).rejects.toThrow('boom');
+    expect(breaker.state).toBe('half-open');
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    probeGate.release();
+    await expect(probe).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+  });
+
+  it('does not extend the cool-down on a late failure while open', async () => {
+    const clock = new AdvanceableClock(BASE_MS);
+    const breaker = buildBreaker(clock);
+    const calls = { count: 0 };
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    const late = gate();
+    const lateCall = breaker.execute(async () => {
+      await late.wait();
+      throw new Error('boom');
+    });
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+    clock.advanceBy(3_000);
+    late.release();
+    await expect(lateCall).rejects.toThrow('boom');
+    expect(breaker.state).toBe('open');
+    // The cool-down still runs from the original opening: the late failure did not extend it.
+    clock.advanceBy(1_999);
+    await expect(breaker.execute(failingWork(calls))).rejects.toThrow(CircuitOpenException);
+    clock.advanceBy(1);
+    await expect(breaker.execute(async () => 'probe ok')).resolves.toBe('probe ok');
+    expect(breaker.state).toBe('closed');
+  });
+});
